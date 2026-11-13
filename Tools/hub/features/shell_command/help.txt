@@ -1,0 +1,5 @@
+shell_command - terminal in the log panel
+
+Anything typed in the command box that is not a built-in word (help, tools, use, clear, stop, restart)
+runs as a shell command in the project folder. Output streams into the log. One command at a time;
+type stop or press Esc in the command box to kill it.

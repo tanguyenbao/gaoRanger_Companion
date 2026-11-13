@@ -1,0 +1,6 @@
+HOME - nhà thông minh mô phỏng, tổng đài là ESP32-S31
+Một Node giả chạy trên cổng COM của board S31 (USB-C to UART), nói chuyện bằng frame hex của dự án.
+Center đọc help của Node giả rồi điều khiển đèn, quạt, cửa, rèm. Ô "Lệnh thử" chạy lệnh ngay trên nhà mô phỏng, không cần board.
+Lệnh: home ports | home start <cổng> | home stop | home cmd <lệnh> | home state
+Ví dụ lệnh thử: LIGHT BEDROOM ON, FAN ON, DOOR UNLOCK, CURTAIN OPEN, TEMP
+Mã frame (HELLO/PING/help) trong simulator là bản nháp, chưa chốt trong architecture.md.

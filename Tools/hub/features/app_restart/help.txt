@@ -1,0 +1,3 @@
+app_restart - restart the application
+
+Starts a new copy of the hub with the same arguments. The caller closes the current window afterwards.

@@ -1,0 +1,4 @@
+S31 - cấu hình ESP32-S31 qua BLE
+Quét BLE, chọn Center (tên bắt đầu bằng "GaoRanger"), gửi tên Wi-Fi + mật khẩu, đọc trạng thái kết nối.
+Lệnh: s31 scan | s31 wifi <ssid> <mật khẩu> | s31 status
+Lưu ý: GATT còn là bản nháp, firmware S31 chưa có dịch vụ này. Mật khẩu đi dạng chữ thường qua BLE cho đến khi chốt mã hoá.

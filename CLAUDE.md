@@ -30,7 +30,9 @@ Update these while working (write as we go). A formal report is written only whe
 - Link v1 = UART (Center UART1 GPIO17/18, no IRQ in v1); USB CDC later as second transport behind the same transport layer.
 - Node v1 = Nucleo-F401RE with the Funix kit, STM32 HAL (no Lumi SDK), link on USART6 PC6/PA12, no IRQ in v1, sensor SI7020.
 - Center v1 = ESP32-S31 Function CoreBoard (changed 2026-11-13; was Waveshare ESP32-S3 Audio), Node v1 = STM32F401RE. Gemini is called directly over WiFi; API key never stored in the repo.
-- Boards ↔ git branches (proposed, needs `git init` first): `esp32s3-audio`, `esp32s3-35inch`, `esp32s31-core`. Current S3 Audio work belongs to `esp32s3-audio`.
-- Runs by simulation for now. PC app (PySide6, in Tools/): BLE network config + ESP32-S31 config window + smart-home simulator window with the ESP32-S31 as hub. Voice control of the house is a Center (S31) feature.
-- No ESP32-S31 hardware facts (pins, codec, BLE) may be assumed; take them from the user's docs/schematic.
+- Git: `main` = board-neutral skeleton only (no board facts). One branch per Center board: `esp32s3-audio`, `esp32s3-35inch`, `esp32s31-core`. Board facts, plans and code live on the board's branch; shared basics go to `main` first, then merge into the branches.
+- Center is the real S31 board; Node is a placeholder; the smart home is simulated on the PC. PC app = the tools-hub in `Tools/hub` (PySide6, moonsilver, skill `tools-hub`): tool `s31` (BLE: Wi-Fi SSID+password, custom GATT) and tool `home` (smart-home simulator, hub = S31). New PC tools are added to the hub, never as separate apps.
+- Voice control of the house is a Center (S31) feature; wake word = "Hey Kira" for now (ESP-SR WakeNet), own-voice wake word to be discussed.
+- ESP32-S31 needs ESP-IDF v6.1 or later.
+- ESP32-S31 pins are not assumed: take them from the board user guide / schematic.
 - TODO after architecture is settled: update the `coding-embedded` skill with these conventions.

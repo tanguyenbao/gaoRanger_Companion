@@ -7,7 +7,8 @@
 - Added .agent notes (history, features, issue, architecture, meetings) + 4 board-side plan files; CLAUDE.md rules; updated skill coding-embedded (references/project-organization.md), packaged zip in .doc/skill_packages for upload.
 
 ## 2026-11-13
-- Meeting: Center changes to ESP32-S31 Function CoreBoard; 3 branches planned (S3 Audio, S3 3.5 Inch, S31); simulation; PySide6 app (BLE config, config window, smart-home sim); voice control. Minutes: meetings/2026-11-13_esp32s31_pivot.md. Updated CLAUDE.md, architecture, plans, features. Branches NOT created: not a git repo. S31 hardware facts missing.
+- Meeting: Center changes to ESP32-S31 Function CoreBoard; 3 branches planned (S3 Audio, S3 3.5 Inch, S31); simulation; PySide6 app (BLE config, config window, smart-home sim); voice control. Minutes: meetings/2026-11-13_esp32s31_pivot.md. Updated CLAUDE.md, architecture, plans, features.
+- Round 2: git init done, branches main (neutral) + esp32s3-audio + esp32s3-35inch + esp32s31-core. S31 board facts looked up (see minutes). Tools hub scaffolded in Tools/hub (PySide6, bleak, pyserial in .venv) with tools `s31` (BLE Wi-Fi config) and `home` (smart-home sim). Checked headless only; nothing built or flashed.
 
 ## 2026-11-12 (kickoff answers)
 - Decided: Center v1 = Waveshare ESP32-S3 Audio Board; Node v1 = STM32F401RE (LED RGB, light, SHT41, buzzer); Gemini direct over WiFi; voice+display wanted.

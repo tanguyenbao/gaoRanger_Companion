@@ -1,0 +1,102 @@
+"""Smart-home simulator: a fake Node on the S31's serial port, plus a local test-command box."""
+from __future__ import annotations
+
+import time
+from collections.abc import Callable
+
+from adapters.serial_link import SerialLink, available_ports
+from core.codebook import CodebookCommand, decode_payload, encode_text_command, parse_help
+from core.frame_codec import (
+    FLAG_ERROR,
+    FLAG_RESPONSE,
+    KIND_COMMAND,
+    KIND_HELLO,
+    KIND_HELLO_ACK,
+    KIND_HELP_DATA,
+    KIND_HELP_REQUEST,
+    KIND_PING,
+    Frame,
+    FrameDecoder,
+    crc16_ccitt_false,
+    encode_frame,
+)
+from core.home_model import HOME_HELP, HomeModel
+from core.models import StreamControl
+
+HELLO_INTERVAL_SECONDS = 2.0
+HELP_CHUNK_BYTES = 120
+PROTOCOL_VERSION = 1
+FIRMWARE_VERSION = 1
+
+
+def list_serial_ports() -> list[str]:
+    return available_ports()
+
+
+def apply_text_command(home: HomeModel, text: str) -> str:
+    """Runs a typed command through the real codebook path (text -> bytes -> decode -> execute)."""
+    commands = parse_help(HOME_HELP)
+    payload = encode_text_command(commands, text)
+    command, arguments = decode_payload(commands, payload)
+    reply = home.execute(command.name, arguments)
+    result = f"{text.upper()} -> {payload.hex(' ')}"
+    if command.name == "TEMP":
+        result += f" = {int.from_bytes(reply, 'big', signed=True) / 10:.1f} °C"
+    return result
+
+
+def run_fake_node(port_name: str, baud_rate: int, node_id: int, home: HomeModel,
+                  on_event: Callable[[str], None], on_state: Callable[[dict], None], control: StreamControl) -> None:
+    commands = parse_help(HOME_HELP)
+    help_bytes = HOME_HELP.encode("utf-8")
+    help_hash = crc16_ccitt_false(help_bytes)
+    link = SerialLink(port_name, baud_rate)
+    decoder = FrameDecoder()
+    sequence = 0
+    acked = False
+    last_hello = 0.0
+    on_event(f"Node giả ID{node_id:02X} chạy trên {port_name} @ {baud_rate}")
+    try:
+        while not control.stop.is_set():
+            if not acked and time.monotonic() - last_hello >= HELLO_INTERVAL_SECONDS:
+                hello = (bytes([KIND_HELLO, PROTOCOL_VERSION, FIRMWARE_VERSION])
+                         + help_hash.to_bytes(2, "big") + b"\x00\x00\x00\x01")
+                link.write(encode_frame(Frame(node_id, 0, sequence, hello)))
+                sequence = (sequence + 1) & 0xFF
+                last_hello = time.monotonic()
+                on_event("Gửi HELLO, chờ Center")
+            for frame in decoder.feed(link.read_available()):
+                if frame.node_id != node_id or not frame.payload:
+                    continue
+                if frame.payload[0] == KIND_HELLO_ACK and not acked:
+                    acked = True
+                    on_event("Center đã bắt tay (HELLO_ACK)")
+                reply = _handle_frame(frame, commands, help_bytes, home, on_event)
+                if reply is not None:
+                    link.write(encode_frame(reply))
+                    on_state(home.snapshot())
+    finally:
+        link.close()
+        on_event("Node giả đã dừng")
+
+
+def _handle_frame(frame: Frame, commands: list[CodebookCommand], help_bytes: bytes, home: HomeModel,
+                  on_event: Callable[[str], None]) -> Frame | None:
+    kind = frame.payload[0]
+    if kind == KIND_PING:
+        return Frame(frame.node_id, FLAG_RESPONSE, frame.sequence, bytes([KIND_PING]))
+    if kind == KIND_HELP_REQUEST and len(frame.payload) >= 3:
+        offset = int.from_bytes(frame.payload[1:3], "big")
+        chunk = help_bytes[offset:offset + HELP_CHUNK_BYTES]
+        more = 1 if offset + len(chunk) < len(help_bytes) else 0
+        return Frame(frame.node_id, FLAG_RESPONSE, frame.sequence, bytes([KIND_HELP_DATA, more]) + chunk)
+    if kind == KIND_COMMAND:
+        try:
+            command, arguments = decode_payload(commands, frame.payload[1:])
+            data = home.execute(command.name, arguments)
+        except ValueError as error:
+            on_event(f"Lệnh lỗi: {error}")
+            return Frame(frame.node_id, FLAG_RESPONSE | FLAG_ERROR, frame.sequence, bytes([KIND_COMMAND]))
+        on_event(f"Nhận lệnh {command.name} {' '.join(arguments)}".rstrip())
+        return Frame(frame.node_id, FLAG_RESPONSE, frame.sequence, bytes([KIND_COMMAND, command.index]) + data)
+    return None

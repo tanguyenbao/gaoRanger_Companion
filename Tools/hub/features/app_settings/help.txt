@@ -1,0 +1,3 @@
+app_settings - remembered settings
+
+Stored in %APPDATA%\GaoRangerTools\settings.json: selected_tool and tool_values (one dict per tool_id).

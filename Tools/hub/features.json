@@ -1,0 +1,59 @@
+{
+  "features": [
+    {
+      "keyword": "shell_command",
+      "title": "Terminal trong nhật ký",
+      "arguments": [
+        "command",
+        "working_directory"
+      ],
+      "module": "features.shell_command.feature",
+      "help": "features/shell_command/help.txt"
+    },
+    {
+      "keyword": "tool_help",
+      "title": "Đọc help của tool",
+      "arguments": [
+        "help_files"
+      ],
+      "module": "features.tool_help.feature",
+      "help": "features/tool_help/help.txt"
+    },
+    {
+      "keyword": "app_restart",
+      "title": "Khởi động lại ứng dụng",
+      "arguments": [],
+      "module": "features.app_restart.feature",
+      "help": "features/app_restart/help.txt"
+    },
+    {
+      "keyword": "app_settings",
+      "title": "Cài đặt đã lưu",
+      "arguments": [],
+      "module": "features.app_settings.feature",
+      "help": "features/app_settings/help.txt"
+    },
+    {
+      "keyword": "ble_config",
+      "title": "Cấu hình S31 qua BLE",
+      "arguments": [
+        "address",
+        "ssid",
+        "password"
+      ],
+      "module": "features.ble_config.feature",
+      "help": "features/ble_config/help.txt"
+    },
+    {
+      "keyword": "home_sim",
+      "title": "Nhà thông minh mô phỏng",
+      "arguments": [
+        "port",
+        "baud",
+        "node_id"
+      ],
+      "module": "features.home_sim.feature",
+      "help": "features/home_sim/help.txt"
+    }
+  ]
+}
