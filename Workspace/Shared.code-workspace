@@ -14,6 +14,7 @@
                     }
                 ],
     "settings":  {
+                     "python.defaultInterpreterPath": "${workspaceFolder:Shared Tools}/../.venv/Scripts/python.exe",
                      "files.exclude":  {
                                            "**/.venv":  true
                                        }

@@ -1,1 +1,2 @@
 pypdf
+-r Tools/hub/requirements.txt

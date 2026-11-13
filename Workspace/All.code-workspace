@@ -6,6 +6,7 @@
                     }
                 ],
     "settings":  {
+                     "python.defaultInterpreterPath": "${workspaceFolder:Root}/.venv/Scripts/python.exe",
                      "files.exclude":  {
                                            "**/.venv":  true
                                        }
