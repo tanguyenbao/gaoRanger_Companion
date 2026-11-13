@@ -1,0 +1,183 @@
+1. Danh sách thư viện
+STT,Thư viện,Mô tả
+1,stdint.h,Thư viện định nghĩa các kiểu số nguyên có kích thước cố định.
+2,stdio.h,Thư viện nhập/xuất chuẩn, sử dụng hàm sprintf để định dạng chuỗi.
+3,string.h,Thư viện hỗ trợ các hàm xử lý chuỗi ký tự.
+4,temhumsensor.h,Thư viện giao tiếp với cảm biến nhiệt độ - độ ẩm.
+5,Ucglib.h,Thư viện đồ họa điều khiển và hiển thị dữ liệu trên màn hình LCD.
+6,timer.h,Thư viện quản lý bộ định thời hệ thống.
+7,stm32f401re_i2c.h,Thư viện ngoại vi điều khiển bộ I2C.
+8,stm32f401re_rcc.h,Thư viện điều khiển xung nhịp hệ thống (Reset and Clock Control).
+9,stm32f401re_gpio.h,Thư viện quản lý các chân vào/ra tổng quát (GPIO).
+10,stm32f401re_spi.h,Thư viện ngoại vi điều khiển bộ SPI.
+
+2. Danh sách macro và define
+STT,Macro/Define,Mô tả
+1,SPI1_CS_PORT / PIN,Cổng và chân GPIO cho tín hiệu Chip Select của LCD.
+2,SPI1_RST_PORT / PIN,Cổng và chân GPIO cho tín hiệu Reset của LCD.
+3,SPI1_MOSI_PORT / PIN,Cổng và chân GPIO cho đường dữ liệu MOSI của SPI1.
+4,SPI1_SCK_PORT / PIN,Cổng và chân GPIO cho đường xung nhịp SCK của SPI1.
+5,SPI1_RS_PORT / PIN,Cổng và chân GPIO cho tín hiệu Register Select của LCD.
+6,SPI1_ENABLE_PORT / PIN,Cổng và chân GPIO cho tín hiệu Enable của LCD.
+7,SPI1_MODE_PORT / PIN,Cổng và chân GPIO cấu hình chế độ hoạt động của màn hình.
+
+3. Danh sách biến toàn cục
+STT,Biến toàn cục,Mô tả
+1,ucg,Đối tượng cấu trúc quản lý trạng thái của thư viện Ucglib.
+2,g_temp_raw[2],Mảng lưu trữ dữ liệu nhiệt độ thô từ cảm biến.
+3,g_hum_raw[2],Mảng lưu trữ dữ liệu độ ẩm thô từ cảm biến.
+4,g_temperature,Giá trị nhiệt độ sau khi tính toán (đơn vị 0.01 độ C).
+5,g_humidity,Giá trị độ ẩm sau khi tính toán (đơn vị 0.01 %).
+6,g_temp_str[20],Chuỗi ký tự chứa thông tin nhiệt độ để hiển thị.
+7,g_hum_str[20],Chuỗi ký tự chứa thông tin độ ẩm để hiển thị.
+8,time_initial,Biến lưu thời điểm bắt đầu đo đạc hoặc khởi tạo.
+9,time_now,Biến lưu thời điểm hiện tại của hệ thống.
+
+4. Danh sách hàm
+STT,Hàm,Mô tả
+1,SPI1_Init,Khởi tạo ngoại vi SPI1 và các chân GPIO cho LCD.
+2,I2C1_Init,Khởi tạo ngoại vi I2C1 cho cảm biến.
+3,my_i2c_start,Tạo tín hiệu START trên bus I2C.
+4,my_i2c_address_direction,Gửi địa chỉ thiết bị và hướng truyền (Read/Write).
+5,my_i2c_transmit,Gửi một byte dữ liệu qua I2C.
+6,my_i2c_receive_ack,Nhận dữ liệu và gửi phản hồi ACK.
+7,my_i2c_receive_nack,Nhận dữ liệu cuối và gửi phản hồi NACK.
+8,my_i2c_stop,Tạo tín hiệu STOP trên bus I2C.
+9,TemHumSensor_readRegister,Đọc dữ liệu từ thanh ghi của cảm biến.
+10,TemHumSensor_getTemperature,Kích hoạt đo và lấy giá trị nhiệt độ.
+11,TemHumSensor_getHumidity,Kích hoạt đo và lấy giá trị độ ẩm.
+12,processGetValueSensor,Đọc cảm biến định kỳ và cập nhật LCD.
+13,delay_ms,Tạo độ trễ mili giây dựa trên tick hệ thống.
+14,main,Hàm chính điều khiển luồng hoạt động của chương trình.
+
+5. Hàm SPI1_Init
+Mô tả:
+Cấu hình ngoại vi SPI1 ở chế độ Master, truyền một chiều (TX), tốc độ BaudRatePrescaler_8 (~10.5 MHz). Khởi tạo các chân GPIO liên quan (SCK, MOSI, CS, RST, RS, ENABLE, MODE).
+Giá trị nhận vào:
+Không (void)
+Giá trị trả về:
+Không (void)
+
+6. Hàm I2C1_Init
+Mô tả:
+Cấu hình ngoại vi I2C1 ở chế độ Master, tốc độ 100kHz (Standard Mode). Thiết lập chân SCL (PB8) và SDA (PB9) ở chế độ Alternate Function Open-drain với điện trở kéo lên.
+Giá trị nhận vào:
+Không (void)
+Giá trị trả về:
+Không (void)
+
+7. Hàm my_i2c_start
+Mô tả:
+Chờ bus I2C rảnh, sau đó tạo tín hiệu START. Chờ cho đến khi sự kiện Master Mode Select (EV5) được xác nhận.
+Giá trị nhận vào:
+Không (void)
+Giá trị trả về:
+Không (void)
+
+8. Hàm my_i2c_address_direction
+Mô tả:
+Gửi địa chỉ 7-bit của thiết bị Slave (dịch trái 1 bit) kèm theo bit hướng truyền (Transmitter hoặc Receiver). Chờ phản hồi EV6 tương ứng.
+Giá trị nhận vào:
+uint8_t address (Địa chỉ thiết bị), uint8_t direction (Hướng truyền)
+Giá trị trả về:
+Không (void)
+
+9. Hàm my_i2c_transmit
+Mô tả:
+Gửi một byte dữ liệu tới thanh ghi truyền của bộ I2C. Chờ cho đến khi byte dữ liệu được truyền đi hoàn toàn (sự kiện EV8).
+Giá trị nhận vào:
+uint8_t data (Byte dữ liệu cần gửi)
+Giá trị trả về:
+Không (void)
+
+10. Hàm my_i2c_receive_ack
+Mô tả:
+Cấu hình bộ I2C gửi tín hiệu ACK sau khi nhận một byte. Chờ dữ liệu đến (EV7) và đọc byte nhận được từ thanh ghi dữ liệu.
+Giá trị nhận vào:
+Không (void)
+Giá trị trả về:
+uint8_t (Dữ liệu nhận được)
+
+11. Hàm my_i2c_receive_nack
+Mô tả:
+Cấu hình bộ I2C gửi tín hiệu NACK để thông báo đây là byte cuối cùng cần nhận. Chờ dữ liệu đến (EV7) và đọc byte nhận được.
+Giá trị nhận vào:
+Không (void)
+Giá trị trả về:
+uint8_t (Dữ liệu nhận được)
+
+12. Hàm my_i2c_stop
+Mô tả:
+Tạo tín hiệu STOP trên bus I2C để giải phóng bus và kết thúc phiên truyền thông.
+Giá trị nhận vào:
+Không (void)
+Giá trị trả về:
+Không (void)
+
+13. Hàm TemHumSensor_readRegister
+Mô tả:
+Thực hiện quy trình đọc dữ liệu từ thanh ghi: Start -> Gửi địa chỉ ghi -> Gửi địa chỉ thanh ghi -> Stop -> Delay -> Start -> Gửi địa chỉ đọc -> Nhận n byte dữ liệu -> Stop.
+Giá trị nhận vào:
+uint8_t devAddr, uint8_t regAddr, uint8_t *data, uint8_t length, uint32_t timeout
+Giá trị trả về:
+Không (void)
+
+14. Hàm TemHumSensor_getTemperature
+Mô tả:
+Gửi lệnh 0xF3 (Trigger Temperature Measurement) tới cảm biến Si7020. Đợi 50ms để cảm biến đo, sau đó đọc 2 byte dữ liệu thô và tính toán theo công thức hãng.
+Giá trị nhận vào:
+Không (void)
+Giá trị trả về:
+uint16_t (Giá trị nhiệt độ đã nhân 100)
+
+15. Hàm TemHumSensor_getHumidity
+Mô tả:
+Gửi lệnh 0xF5 (Trigger Humidity Measurement) tới cảm biến. Đợi 50ms, sau đó đọc 2 byte dữ liệu thô và tính toán giá trị độ ẩm tương đối.
+Giá trị nhận vào:
+Không (void)
+Giá trị trả về:
+uint16_t (Giá trị độ ẩm đã nhân 100)
+
+16. Hàm processGetValueSensor
+Mô tả:
+Kiểm tra thời gian hệ thống. Cứ sau mỗi 1000ms, hàm sẽ gọi các hàm đọc nhiệt độ, độ ẩm, định dạng chuỗi hiển thị và in dữ liệu lên màn hình LCD tại vị trí cố định.
+Giá trị nhận vào:
+Không (void)
+Giá trị trả về:
+Không (void)
+
+17. Hàm delay_ms
+Mô tả:
+Tạo vòng lặp chờ dựa trên giá trị tick của hệ thống (GetMilSecTick) để tạo ra khoảng thời gian trễ chính xác theo mili giây.
+Giá trị nhận vào:
+uint32_t ms (Số mili giây cần trễ)
+Giá trị trả về:
+Không (void)
+
+18. Hàm main
+Mô tả:
+Khởi tạo xung nhịp hệ thống, Timer, cảm biến và thư viện đồ họa Ucglib. Xóa màn hình và cấu hình font chữ, màu sắc. Chạy vòng lặp vô hạn để gọi các hàm xử lý định kỳ.
+Giá trị nhận vào:
+Không (void)
+Giá trị trả về:
+int (Mã thoát chương trình)
+
+19. Luồng xử lý hệ thống
+Mô tả:
+Hệ thống bắt đầu bằng việc khởi tạo phần cứng (Clock, Timer, SPI cho LCD, I2C cho cảm biến). Sau khi khởi tạo giao diện trên LCD, chương trình đi vào vòng lặp `while(1)`. Tại đây, hàm `processGetValueSensor` được gọi liên tục nhưng chỉ thực hiện công việc đọc cảm biến và cập nhật màn hình đúng 1 lần mỗi giây dựa trên kiểm tra tick thời gian. Việc này giúp giảm tải cho bus I2C và đảm bảo màn hình không bị nhấp nháy do cập nhật quá nhanh.
+
+Code Mermaid:
+```mermaid
+graph TD
+    Start([Bắt đầu]) --> Init[Khởi tạo Hệ thống: Clock, Timer, SPI, I2C]
+    Init --> LCD_Init[Khởi tạo LCD Ucglib: Font, Color, Rotate]
+    LCD_Init --> Loop{Vòng lặp vô hạn}
+    Loop --> Process[processGetValueSensor]
+    Process --> Check{Đã đủ 1000ms?}
+    Check -- No --> Scheduler[processTimerScheduler]
+    Check -- Yes --> Read[Đọc Nhiệt độ & Độ ẩm qua I2C]
+    Read --> Format[Định dạng chuỗi hiển thị]
+    Format --> Display[Cập nhật lên LCD]
+    Display --> Scheduler
+    Scheduler --> Loop
+```

@@ -27,4 +27,10 @@ Update these while working (write as we go). A formal report is written only whe
 - Command protocol: human/AI-facing commands are explicit text (e.g. `ID02 LED GREEN`); on the wire they are compact hex frames.
 - Each Node ships a help file listing its commands; Center/AI reads it. Help is the codebook: command id = 0-based line index (hex), `A/B/C` argument choice id = its index, free text = raw bytes. Append-only ordering.
 - Frame: SOF 0xA5 | LEN | ID | FLAGS | SEQ | PAYLOAD | CRC16. v1 = MVP: CRC+SEQ+HELLO handshake, no auth/crypto, Node ID fixed in firmware.
+- Link v1 = UART (Center UART1 GPIO17/18, no IRQ in v1); USB CDC later as second transport behind the same transport layer.
+- Node v1 = Nucleo-F401RE with the Funix kit, STM32 HAL (no Lumi SDK), link on USART6 PC6/PA12, no IRQ in v1, sensor SI7020.
+- Center v1 = ESP32-S31 Function CoreBoard (changed 2026-11-13; was Waveshare ESP32-S3 Audio), Node v1 = STM32F401RE. Gemini is called directly over WiFi; API key never stored in the repo.
+- Boards ↔ git branches (proposed, needs `git init` first): `esp32s3-audio`, `esp32s3-35inch`, `esp32s31-core`. Current S3 Audio work belongs to `esp32s3-audio`.
+- Runs by simulation for now. PC app (PySide6, in Tools/): BLE network config + ESP32-S31 config window + smart-home simulator window with the ESP32-S31 as hub. Voice control of the house is a Center (S31) feature.
+- No ESP32-S31 hardware facts (pins, codec, BLE) may be assumed; take them from the user's docs/schematic.
 - TODO after architecture is settled: update the `coding-embedded` skill with these conventions.

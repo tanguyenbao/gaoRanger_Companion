@@ -1,0 +1,149 @@
+BÁO CÁO DỰ ÁN SERIAL HOST MCU
+
+1. Danh sách thư viện
+STT,Thư viện,Mô tả
+1,stdint.h,Thư viện chuẩn định nghĩa các kiểu số nguyên có kích thước cố định.
+2,stm32f401re_rcc.h,Thư viện quản lý và cấu hình xung clock cho hệ thống và ngoại vi.
+3,stm32f401re_gpio.h,Thư viện điều khiển các chân nhập/xuất tổng quát (GPIO).
+4,stm32f401re_usart.h,Thư viện điều khiển giao tiếp nối tiếp USART.
+5,buff.h,Thư viện quản lý bộ đệm vòng (ring buffer) cho dữ liệu.
+6,serial.h,Thư viện hỗ trợ các định nghĩa liên quan đến giao tiếp serial.
+
+2. Danh sách macro và define
+STT,Macro/Define,Mô tả
+1,LED_GREEN_PORT/PIN,Cổng và chân kết nối LED xanh lá trên board Nucleo.
+2,LED_RGB_PORT/PIN,Các định nghĩa cổng và chân cho 2 cụm LED RGB (1 và 2).
+3,BUZZER_PORT/PIN,Cổng và chân điều khiển còi báo (Buzzer).
+4,SERIAL_RX_BUFFER_SIZE,Kích thước bộ đệm nhận dữ liệu tạm thời (32 byte).
+5,SERIAL_MAX_FRAME,Kích thước tối đa của một khung dữ liệu hợp lệ (16 byte).
+6,FRAME_SOF,Byte bắt đầu khung dữ liệu (Start Of Frame), giá trị 0xB1.
+7,CXOR_INIT_VAL,Giá trị khởi tạo để tính toán kiểm tra lỗi XOR (0xFF).
+8,FRAME_IDX_...,Các chỉ số vị trí để truy cập dữ liệu trong khung (SOF, LEN, CMD_ID, ...).
+9,CMD_ID_LED/BUZZER,Mã định danh lệnh để điều khiển LED hoặc Buzzer.
+10,DEVICE_ON/OFF,Giá trị trạng thái Bật (0xFF) hoặc Tắt (0x00) của thiết bị.
+11,LED_COLOR_ON/OFF(),Macro thực hiện bật/tắt nhanh màu đỏ cho cả hai LED RGB.
+
+3. Danh sách biến toàn cục
+STT,Biến toàn cục,Mô tả
+1,g_rxDataBuff,Mảng lưu trữ thô dữ liệu nhận được từ cổng serial.
+2,g_rxQueue,Cấu trúc hàng đợi quản lý bộ đệm nhận dữ liệu.
+3,pSerialEventHandler,Con trỏ hàm lưu trữ callback xử lý sự kiện khi nhận đủ khung dữ liệu.
+4,g_rxFrame,Mảng lưu trữ khung dữ liệu đang trong quá trình lắp ráp.
+5,g_rxIndex,Vị trí hiện tại trong mảng g_rxFrame khi đang nhận dữ liệu.
+6,g_rxLength,Độ dài dự kiến của khung dữ liệu hiện tại (lấy từ byte LEN).
+7,g_rxXor,Biến lưu giá trị XOR tính toán được để kiểm tra tính toàn vẹn của khung.
+8,g_isReceiving,Cờ trạng thái đánh dấu đang trong quá trình nhận một khung dữ liệu.
+
+4. Danh sách hàm
+STT,Hàm,Mô tả
+1,LedBuzz_Init,Khởi tạo cấu hình GPIO cho LED và Buzzer.
+2,USART2_Init,Cấu hình ngoại vi USART2 (115200 baud, ngắt nhận).
+3,USART2_IRQHandler,Hàm xử lý ngắt nhận dữ liệu từ USART2.
+4,Serial_Init,Khởi tạo hệ thống quản lý serial và bộ đệm.
+5,SerialHandleEventCallback,Đăng ký hàm xử lý sự kiện khi có khung dữ liệu hợp lệ.
+6,PollRxBuff,Kiểm tra bộ đệm và lắp ráp khung dữ liệu từ các byte nhận được.
+7,handleSerialEvent,Phân tích mã lệnh và thực hiện điều khiển thiết bị thực tế.
+8,processSerialReceiver,Hàm thực hiện việc quét và xử lý nhận dữ liệu.
+9,main,Hàm chính điều phối khởi tạo và vòng lặp thực thi của hệ thống.
+
+5. Hàm LedBuzz_Init
+Mô tả:
+Khởi tạo các chân GPIO kết nối với LED xanh, LED RGB và Buzzer ở chế độ Output.
+Giá trị nhập vào:
+Không có (void).
+Giá trị trả về:
+Không có (void).
+
+6. Hàm USART2_Init
+Mô tả:
+Cấu hình ngoại vi USART2 với các tham số: 115200 bps, 8 bit dữ liệu, 1 bit dừng, không parity và kích hoạt ngắt nhận (RXNE).
+Giá trị nhập vào:
+Không có (void).
+Giá trị trả về:
+Không có (void).
+
+7. Hàm USART2_IRQHandler
+Mô tả:
+Được gọi tự động khi có dữ liệu đến USART2, đọc byte dữ liệu và đưa vào hàng đợi g_rxQueue.
+Giá trị nhập vào:
+Không có (void).
+Giá trị trả về:
+Không có (void).
+
+8. Hàm Serial_Init
+Mô tả:
+Thiết lập bộ đệm hàng đợi và gọi hàm khởi tạo USART2 để bắt đầu giao tiếp.
+Giá trị nhập vào:
+Không có (void).
+Giá trị trả về:
+Không có (void).
+
+9. Hàm SerialHandleEventCallback
+Mô tả:
+Nhận một con trỏ hàm từ ứng dụng để gọi lại khi một khung dữ liệu serial được xác nhận thành công.
+Giá trị nhập vào:
+pSerialEvent (con trỏ hàm xử lý sự kiện).
+Giá trị trả về:
+Không có (void).
+
+10. Hàm PollRxBuff
+Mô tả:
+Lấy dữ liệu từ hàng đợi, tìm byte bắt đầu (SOF), lắp ráp khung, tính toán XOR và gọi hàm xử lý nếu khung hợp lệ.
+Giá trị nhập vào:
+Không có (void).
+Giá trị trả về:
+Không có (void).
+
+11. Hàm handleSerialEvent
+Mô tả:
+Dựa trên CMD_ID trong dữ liệu nhận được để bật/tắt LED RGB hoặc Buzzer theo trạng thái DATA1/DATA2.
+Giá trị nhập vào:
+pData (con trỏ đến mảng chứa dữ liệu khung).
+Giá trị trả về:
+Không có (void).
+
+12. Hàm processSerialReceiver
+Mô tả:
+Hàm bao gọi PollRxBuff để thực thi trong vòng lặp chính nhằm xử lý dữ liệu serial.
+Giá trị nhập vào:
+Không có (void).
+Giá trị trả về:
+Không có (void).
+
+13. Hàm main
+Mô tả:
+Khởi tạo xung nhịp, các ngoại vi, đăng ký callback và chạy vòng lặp vô hạn xử lý nhận dữ liệu.
+Giá trị nhập vào:
+Không có (void).
+Giá trị trả về:
+int (mã trạng thái kết thúc).
+
+14. Luồng xử lý hệ thống
+Mô tả luồng xử lý:
+Hệ thống hoạt động theo cơ chế hướng sự kiện kết hợp với kiểm tra vòng (polling). Sau khi khởi tạo phần cứng và bộ đệm, chương trình rơi vào vòng lặp `while(1)`. Khi có dữ liệu gửi từ máy tính (Host) qua UART, ngắt `USART2_IRQHandler` sẽ được kích hoạt để lưu byte đó vào hàng đợi. Trong vòng lặp chính, hàm `processSerialReceiver` liên tục kiểm tra hàng đợi này. Khi tìm thấy byte SOF (0xB1), hệ thống bắt đầu thu thập các byte tiếp theo để tạo thành một khung dữ liệu. Sau khi nhận đủ số byte quy định bởi trường LEN, hệ thống so sánh giá trị XOR tính toán được với byte cuối cùng của khung. Nếu khớp, hàm `handleSerialEvent` sẽ được thực thi để điều khiển thiết bị (LED hoặc Buzzer) theo yêu cầu.
+
+Code Mermaid:
+```mermaid
+graph TD
+    A[Bắt đầu] --> B[Cấu hình xung clock hệ thống]
+    B --> C[Khởi tạo GPIO cho LED/Buzzer]
+    C --> D[Khởi tạo USART2 và Bộ đệm hàng đợi]
+    D --> E[Đăng ký hàm handleSerialEvent]
+    E --> F{Vòng lặp chính}
+    F --> G[Kiểm tra hàng đợi dữ liệu]
+    G --> H{Có dữ liệu mới?}
+    H -- Không --> F
+    H -- Có --> I[Lắp ráp khung dữ liệu]
+    I --> J{Khung hoàn tất & XOR hợp lệ?}
+    J -- Không --> F
+    J -- Có --> K[Gọi callback handleSerialEvent]
+    K --> L{Kiểm tra CMD_ID}
+    L -- CMD_ID_LED --> M[Điều khiển LED ON/OFF]
+    L -- CMD_ID_BUZZER --> N[Điều khiển Buzzer ON/OFF]
+    M --> F
+    N --> F
+
+    subgraph Ngắt USART
+    ISR[USART2_IRQHandler] --> ISR_DATA[Đọc byte & Đẩy vào hàng đợi]
+    end
+```
