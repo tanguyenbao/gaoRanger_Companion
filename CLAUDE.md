@@ -27,4 +27,7 @@ Update these while working (write as we go). A formal report is written only whe
 - Command protocol: human/AI-facing commands are explicit text (e.g. `ID02 LED GREEN`); on the wire they are compact hex frames.
 - Each Node ships a help file listing its commands; Center/AI reads it. Help is the codebook: command id = 0-based line index (hex), `A/B/C` argument choice id = its index, free text = raw bytes. Append-only ordering.
 - Frame: SOF 0xA5 | LEN | ID | FLAGS | SEQ | PAYLOAD | CRC16. v1 = MVP: CRC+SEQ+HELLO handshake, no auth/crypto, Node ID fixed in firmware.
+- Link v1 = UART (Center UART1 GPIO17/18, no IRQ in v1); USB CDC later as second transport behind the same transport layer.
+- Node v1 = Nucleo-F401RE with the Funix kit, STM32 HAL (no Lumi SDK), link on USART6 PC6/PA12, no IRQ in v1, sensor SI7020.
+- Center v1 = Waveshare ESP32-S3 Audio Board, Node v1 = STM32F401RE. Gemini is called directly over WiFi; API key never stored in the repo.
 - TODO after architecture is settled: update the `coding-embedded` skill with these conventions.
