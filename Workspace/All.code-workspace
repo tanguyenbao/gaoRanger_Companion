@@ -1,0 +1,13 @@
+﻿{
+    "folders":  [
+                    {
+                        "name":  "Root",
+                        "path":  ".."
+                    }
+                ],
+    "settings":  {
+                     "files.exclude":  {
+                                           "**/.venv":  true
+                                       }
+                 }
+}

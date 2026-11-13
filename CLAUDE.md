@@ -1,0 +1,30 @@
+﻿# GaoRanger_Gaitan - project rules
+
+Umbrella project: one "brain" board (Center) + many child boards (Node). Center reads each
+Node's help file to learn its commands (console-style), AI (Gemini for now) drives them.
+Later Center may be replaced by a Raspberry Pi (HAT-like idea), so keep Center/Node protocol portable.
+
+## Layout
+- Center/Firmware, Center/Hardware : brain board
+- Node/Firmware,   Node/Hardware   : child board(s)
+- Tools/   : shared PC tools
+- .agent/  : agent working notes (drafts of reports) - see below
+- .doc/    : datasheets, old code, reference material ONLY. No .md here unless the user asks.
+- Workspace/ : *.code-workspace files. Per-board workspaces include shared folders (.doc, .agent, Tools).
+
+## .agent files (living drafts, agent-to-agent, ENGLISH only)
+- history.md       : dated log of work done. Add commit marks only when useful. A recurring issue is logged ONCE. Just enough to remember; used later to write real reports.
+- features.md      : features, status, and the issues attached to them.
+- issue.md         : bugs/problems. One entry per issue, updated in place (never duplicated when fixed repeatedly).
+- <board>_<side>_plan.md : one plan per board side: center_firmware_plan.md, center_hardware_plan.md, node_firmware_plan.md, node_hardware_plan.md. These are THE plans; no other plan file names.
+- architecture.md  : system design; mermaid diagrams allowed.
+- meetings/YYYY-MM-DD_<topic>.md : minutes of every meeting/discussion.
+Update these while working (write as we go). A formal report is written only when the user asks, from these drafts.
+
+## Rules
+- Every meeting -> write minutes in .agent/meetings/. Every rule agreed -> add it here.
+- Work is planned and reported through the .agent files above, not through .md files in .doc.
+- Command protocol: human/AI-facing commands are explicit text (e.g. `ID02 LED GREEN`); on the wire they are compact hex frames.
+- Each Node ships a help file listing its commands; Center/AI reads it. Help is the codebook: command id = 0-based line index (hex), `A/B/C` argument choice id = its index, free text = raw bytes. Append-only ordering.
+- Frame: SOF 0xA5 | LEN | ID | FLAGS | SEQ | PAYLOAD | CRC16. v1 = MVP: CRC+SEQ+HELLO handshake, no auth/crypto, Node ID fixed in firmware.
+- TODO after architecture is settled: update the `coding-embedded` skill with these conventions.

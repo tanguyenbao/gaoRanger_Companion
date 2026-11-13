@@ -1,0 +1,25 @@
+﻿{
+    "folders":  [
+                    {
+                        "name":  "Node Firmware",
+                        "path":  "../Node/Firmware"
+                    },
+                    {
+                        "name":  "Shared Doc",
+                        "path":  "../.doc"
+                    },
+                    {
+                        "name":  "Shared Agent",
+                        "path":  "../.agent"
+                    },
+                    {
+                        "name":  "Shared Tools",
+                        "path":  "../Tools"
+                    }
+                ],
+    "settings":  {
+                     "files.exclude":  {
+                                           "**/.venv":  true
+                                       }
+                 }
+}
