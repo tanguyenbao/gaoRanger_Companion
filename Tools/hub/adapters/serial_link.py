@@ -13,6 +13,9 @@ class SerialLink:
     def __init__(self, port_name: str, baud_rate: int) -> None:
         self._serial = serial.Serial(port_name, baud_rate, timeout=0.1)
 
+    def poll_connection(self) -> str | None:
+        return None
+
     def read_available(self) -> bytes:
         return self._serial.read(256)
 

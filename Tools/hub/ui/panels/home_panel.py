@@ -1,23 +1,26 @@
-"""Tool 'home': smart-home simulator whose hub is the ESP32-S31."""
+"""Tool 'home': smart-home simulator (3D house) whose hub is the ESP32-S31, reached over Wi-Fi (or UART)."""
 from __future__ import annotations
 
-from PySide6.QtWidgets import QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QLineEdit, QSpinBox, QVBoxLayout
 
 from core.home_model import ROOMS, HomeModel
+from ui.house3d.house_view import HouseView
 from ui.panels.base import ToolCommand, ToolContext, ToolPanel
 from ui.widgets import GlassCard, MetalButton
 from ui.worker import FakeNodeWorker
 
 HOME_COMMANDS = (
-    ToolCommand("ports", "ports", "liệt kê cổng COM"),
-    ToolCommand("start", "start <cổng>", "chạy Node giả trên cổng COM của board S31"),
+    ToolCommand("ports", "ports", "liệt kê cổng COM và địa chỉ IP của PC"),
+    ToolCommand("start", "start [wifi|<cổng COM>]", "chạy Node giả (mặc định Wi-Fi, S31 nối vào PC)"),
     ToolCommand("stop", "stop", "dừng Node giả"),
     ToolCommand("cmd", "cmd <lệnh>", "chạy lệnh thử, ví dụ: cmd LIGHT BEDROOM ON"),
     ToolCommand("state", "state", "in trạng thái ngôi nhà"),
 )
 
-DEFAULT_BAUD = 115200
+UART_BAUD = 115200
 DEFAULT_NODE_ID = 2
+WIFI_MODE = "Wi-Fi (S31 nối vào PC)"
+UART_MODE = "UART (USB-C to UART)"
 
 
 class HomePanel(ToolPanel):
@@ -33,50 +36,45 @@ class HomePanel(ToolPanel):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(14)
 
-        root.addWidget(self._build_house_card())
+        house_card = GlassCard()
+        house_layout = QVBoxLayout(house_card)
+        house_layout.setContentsMargins(8, 8, 8, 8)
+        self._house_view = HouseView()
+        for error in self._house_view.load_errors():
+            self._log.error(f"Nhà 3D: {error}")
+        house_layout.addWidget(self._house_view)
+        root.addWidget(house_card, 1)
+
         root.addWidget(self._build_link_card())
         root.addWidget(self._build_test_card())
-        root.addStretch(1)
         self._refresh_ports()
         self._show_state(self._home.snapshot())
 
     # --- layout ---
-
-    def _build_house_card(self) -> GlassCard:
-        card = GlassCard()
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(20, 14, 20, 16)
-        layout.setSpacing(10)
-        caption = QLabel("Ngôi nhà mô phỏng")
-        caption.setObjectName("caption")
-        layout.addWidget(caption)
-        grid = QGridLayout()
-        grid.setSpacing(8)
-        self._tiles: dict[str, QLabel] = {}
-        names = [(f"light_{room}", f"Đèn {room.lower()}") for room in ROOMS]
-        names += [("fan", "Quạt"), ("door", "Cửa"), ("curtain", "Rèm"), ("temp", "Nhiệt độ")]
-        for position, (key, title) in enumerate(names):
-            tile = QLabel(title)
-            tile.setWordWrap(True)
-            tile.setMinimumWidth(80)
-            tile.setMinimumHeight(54)
-            self._tiles[key] = tile
-            grid.addWidget(tile, position // 3, position % 3)
-        layout.addLayout(grid)
-        return card
 
     def _build_link_card(self) -> GlassCard:
         card = GlassCard()
         layout = QVBoxLayout(card)
         layout.setContentsMargins(20, 14, 20, 16)
         layout.setSpacing(8)
-        caption = QLabel("Nối với Center S31 (USB-C to UART, 115200, Node ID02)")
+        caption = QLabel("Nối với Center S31 (Node ID02)")
         caption.setObjectName("caption")
-        caption.setWordWrap(True)
+        self._mode_combo = QComboBox()
+        self._mode_combo.setMinimumWidth(120)
+        self._mode_combo.addItems([WIFI_MODE, UART_MODE])
+        self._mode_combo.setCurrentText(str(self._values.get("mode", WIFI_MODE)))
+        self._mode_combo.currentTextChanged.connect(self._mode_changed)
         self._port_combo = QComboBox()
         self._port_combo.setMinimumWidth(120)
+        self._tcp_port_spin = QSpinBox()
+        self._tcp_port_spin.setRange(1024, 65535)
+        from features import default_wifi_port
+        self._tcp_port_spin.setValue(int(self._values.get("tcp_port", default_wifi_port())))
+        self._address_label = QLabel("")
+        self._address_label.setObjectName("caption")
+        self._address_label.setWordWrap(True)
         row = QHBoxLayout()
-        self._refresh_button = MetalButton("Làm mới cổng", "black", height=44)
+        self._refresh_button = MetalButton("Làm mới", "black", height=44)
         self._refresh_button.clicked.connect(self._refresh_ports)
         self._start_button = MetalButton("Chạy Node giả", "white", height=44)
         self._start_button.clicked.connect(self._start_node)
@@ -86,8 +84,12 @@ class HomePanel(ToolPanel):
         for button in (self._refresh_button, self._start_button, self._stop_button):
             row.addWidget(button, 1)
         layout.addWidget(caption)
+        layout.addWidget(self._mode_combo)
+        layout.addWidget(self._tcp_port_spin)
         layout.addWidget(self._port_combo)
+        layout.addWidget(self._address_label)
         layout.addLayout(row)
+        self._mode_changed(self._mode_combo.currentText())
         return card
 
     def _build_test_card(self) -> GlassCard:
@@ -110,6 +112,8 @@ class HomePanel(ToolPanel):
 
     def collect_settings(self) -> None:
         self._values["last_command"] = self._command_edit.text().strip()
+        self._values["mode"] = self._mode_combo.currentText()
+        self._values["tcp_port"] = self._tcp_port_spin.value()
 
     def shutdown(self) -> None:
         self._stop_node()
@@ -119,9 +123,14 @@ class HomePanel(ToolPanel):
     def run_command(self, name: str, arguments: list[str]) -> None:
         if name == "ports":
             self._refresh_ports()
-            self._log.info("\n".join(self._ports) or "Không thấy cổng COM nào")
+            from features import list_local_addresses
+            self._log.info("Cổng COM:\n" + ("\n".join(self._ports) or "(không có)"))
+            self._log.info("IP của PC: " + (", ".join(list_local_addresses()) or "(không thấy)"))
         elif name == "start":
-            if arguments:
+            if arguments and arguments[0].lower() == "wifi":
+                self._mode_combo.setCurrentText(WIFI_MODE)
+            elif arguments:
+                self._mode_combo.setCurrentText(UART_MODE)
                 self._select_port(arguments[0])
             self._start_node()
         elif name == "stop":
@@ -138,11 +147,22 @@ class HomePanel(ToolPanel):
 
     # --- one code path for buttons and typed commands ---
 
+    def _mode_changed(self, mode: str) -> None:
+        wifi = mode == WIFI_MODE
+        self._tcp_port_spin.setVisible(wifi)
+        self._port_combo.setVisible(not wifi)
+        self._refresh_ports()
+
     def _refresh_ports(self) -> None:
-        from features import list_serial_ports
+        from features import list_local_addresses, list_serial_ports
         self._ports = list_serial_ports()
         self._port_combo.clear()
         self._port_combo.addItems(self._ports)
+        addresses = list_local_addresses()
+        self._address_label.setText(
+            ("PC có IP: " + ", ".join(addresses) + ". S31 tự tìm PC qua UDP, hoặc nối thẳng tới IP:cổng này.")
+            if self._mode_combo.currentText() == WIFI_MODE else "Chọn cổng COM của board S31."
+        )
 
     def _select_port(self, port_name: str) -> None:
         for index, entry in enumerate(self._ports):
@@ -154,16 +174,26 @@ class HomePanel(ToolPanel):
     def _start_node(self) -> None:
         if self._worker is not None and self._worker.isRunning():
             raise ValueError("Node giả đang chạy, gõ home stop trước.")
-        entry = self._port_combo.currentText()
-        if not entry:
-            raise ValueError("Chưa có cổng COM. Cắm board S31 rồi bấm Làm mới cổng.")
-        worker = FakeNodeWorker(entry.split(" - ")[0], DEFAULT_BAUD, DEFAULT_NODE_ID, self._home)
-        worker.event_text.connect(self._log.info)
+        from features import open_serial_link, open_wifi_link
+        if self._mode_combo.currentText() == WIFI_MODE:
+            tcp_port = self._tcp_port_spin.value()
+            link_name = f"Wi-Fi, TCP cổng {tcp_port}"
+            open_link = lambda: open_wifi_link(tcp_port)  # noqa: E731
+        else:
+            entry = self._port_combo.currentText()
+            if not entry:
+                raise ValueError("Chưa có cổng COM. Cắm board S31 rồi bấm Làm mới.")
+            port_name = entry.split(" - ")[0]
+            link_name = f"{port_name} @ {UART_BAUD}"
+            open_link = lambda: open_serial_link(port_name, UART_BAUD)  # noqa: E731
+        worker = FakeNodeWorker(open_link, link_name, DEFAULT_NODE_ID, self._home)
+        worker.event_text.connect(self._on_node_event)
         worker.state_changed.connect(self._show_state)
-        worker.node_failed.connect(self._log.error)
+        worker.node_failed.connect(self._on_node_failed)
         worker.finished.connect(lambda: self._set_running(False))
         self._worker = worker
         self._set_running(True)
+        self._house_view.bridge.update_link_text(f"Đang chờ S31 ({link_name})")
         worker.start()
 
     def _stop_node(self) -> None:
@@ -180,32 +210,27 @@ class HomePanel(ToolPanel):
             return
         self._show_state(self._home.snapshot())
 
+    def _on_node_event(self, text: str) -> None:
+        self._log.info(text)
+        if text.startswith(("S31 đã", "Center đã", "Mất kết nối", "Node giả đã dừng")):
+            self._house_view.bridge.update_link_text(text)
+
+    def _on_node_failed(self, text: str) -> None:
+        self._log.error(text)
+        self._house_view.bridge.update_link_text("Lỗi: " + text)
+
     def _set_running(self, running: bool) -> None:
         self._start_button.setEnabled(not running)
         self._stop_button.setEnabled(running)
         self._refresh_button.setEnabled(not running)
-
-    # --- house drawing ---
+        self._mode_combo.setEnabled(not running)
 
     def _show_state(self, snapshot: dict) -> None:
-        for room in ROOMS:
-            self._paint_tile(self._tiles[f"light_{room}"], f"Đèn {room.lower()}", "sáng" if snapshot["lights"][room] else "tắt",
-                             snapshot["lights"][room])
-        self._paint_tile(self._tiles["fan"], "Quạt", "chạy" if snapshot["fan_on"] else "tắt", snapshot["fan_on"])
-        self._paint_tile(self._tiles["door"], "Cửa", "khoá" if snapshot["door_locked"] else "mở", not snapshot["door_locked"])
-        self._paint_tile(self._tiles["curtain"], "Rèm", "mở" if snapshot["curtain_open"] else "đóng", snapshot["curtain_open"])
-        self._paint_tile(self._tiles["temp"], "Nhiệt độ", f"{snapshot['temperature_tenths'] / 10:.1f} °C", False)
-
-    @staticmethod
-    def _paint_tile(tile: QLabel, title: str, state: str, active: bool) -> None:
-        tile.setText(f"{title}\n{state}")
-        background = "rgba(255,255,255,0.88)" if active else "rgba(255,255,255,0.08)"
-        color = "#1D2128" if active else "#EEF1F6"
-        tile.setStyleSheet(f"background:{background}; color:{color}; border-radius:10px; padding:6px 10px; font-weight:600;")
+        self._house_view.bridge.update_state(snapshot)
 
     @staticmethod
     def _describe_state(snapshot: dict) -> str:
-        lights = ", ".join(f"{room.lower()}={'sáng' if on else 'tắt'}" for room, on in snapshot["lights"].items())
+        lights = ", ".join(f"{room.lower()}={'sáng' if snapshot['lights'][room] else 'tắt'}" for room in ROOMS)
         return (f"Đèn: {lights} | quạt={'chạy' if snapshot['fan_on'] else 'tắt'} | "
                 f"cửa={'khoá' if snapshot['door_locked'] else 'mở'} | rèm={'mở' if snapshot['curtain_open'] else 'đóng'} | "
                 f"nhiệt độ={snapshot['temperature_tenths'] / 10:.1f} °C")

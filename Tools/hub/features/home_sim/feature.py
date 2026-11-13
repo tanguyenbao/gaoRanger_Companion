@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from typing import Protocol
 
 from adapters.serial_link import SerialLink, available_ports
+from adapters.tcp_link import TcpServerLink, local_addresses
 from core.codebook import CodebookCommand, decode_payload, encode_text_command, parse_help
 from core.frame_codec import (
     FLAG_ERROR,
@@ -22,6 +24,7 @@ from core.frame_codec import (
 )
 from core.home_model import HOME_HELP, HomeModel
 from core.models import StreamControl
+from core.wifi_link_protocol import TCP_PORT
 
 HELLO_INTERVAL_SECONDS = 2.0
 HELP_CHUNK_BYTES = 120
@@ -29,8 +32,31 @@ PROTOCOL_VERSION = 1
 FIRMWARE_VERSION = 1
 
 
+class NodeLink(Protocol):
+    def read_available(self) -> bytes: ...
+    def write(self, data: bytes) -> None: ...
+    def poll_connection(self) -> str | None: ...
+    def close(self) -> None: ...
+
+
 def list_serial_ports() -> list[str]:
     return available_ports()
+
+
+def list_local_addresses() -> list[str]:
+    return local_addresses()
+
+
+def default_wifi_port() -> int:
+    return TCP_PORT
+
+
+def open_wifi_link(tcp_port: int) -> NodeLink:
+    return TcpServerLink(tcp_port)
+
+
+def open_serial_link(port_name: str, baud_rate: int) -> NodeLink:
+    return SerialLink(port_name, baud_rate)
 
 
 def apply_text_command(home: HomeModel, text: str) -> str:
@@ -45,19 +71,24 @@ def apply_text_command(home: HomeModel, text: str) -> str:
     return result
 
 
-def run_fake_node(port_name: str, baud_rate: int, node_id: int, home: HomeModel,
+def run_fake_node(open_link: Callable[[], NodeLink], link_name: str, node_id: int, home: HomeModel,
                   on_event: Callable[[str], None], on_state: Callable[[dict], None], control: StreamControl) -> None:
     commands = parse_help(HOME_HELP)
     help_bytes = HOME_HELP.encode("utf-8")
     help_hash = crc16_ccitt_false(help_bytes)
-    link = SerialLink(port_name, baud_rate)
+    link = open_link()
     decoder = FrameDecoder()
     sequence = 0
     acked = False
     last_hello = 0.0
-    on_event(f"Node giả ID{node_id:02X} chạy trên {port_name} @ {baud_rate}")
+    on_event(f"Node giả ID{node_id:02X} chạy trên {link_name}")
     try:
         while not control.stop.is_set():
+            connection_event = link.poll_connection()
+            if connection_event:
+                on_event(connection_event)
+                acked = False
+                last_hello = 0.0
             if not acked and time.monotonic() - last_hello >= HELLO_INTERVAL_SECONDS:
                 hello = (bytes([KIND_HELLO, PROTOCOL_VERSION, FIRMWARE_VERSION])
                          + help_hash.to_bytes(2, "big") + b"\x00\x00\x00\x01")
