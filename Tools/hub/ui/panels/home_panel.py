@@ -1,7 +1,7 @@
 """Tool 'home': smart-home simulator (3D house) whose hub is the ESP32-S31, reached over Wi-Fi (or UART)."""
 from __future__ import annotations
 
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QLineEdit, QSpinBox, QVBoxLayout
+from PySide6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QScrollArea, QSpinBox, QVBoxLayout, QWidget
 
 from core.home_model import ROOMS, HomeModel
 from ui.house3d.house_view import HouseView
@@ -21,6 +21,7 @@ UART_BAUD = 115200
 DEFAULT_NODE_ID = 2
 WIFI_MODE = "Wi-Fi (S31 nối vào PC)"
 UART_MODE = "UART (USB-C to UART)"
+SIDEBAR_WIDTH = 270
 
 
 class HomePanel(ToolPanel):
@@ -32,9 +33,20 @@ class HomePanel(ToolPanel):
         self._worker: FakeNodeWorker | None = None
         self._ports: list[str] = []
 
-        root = QVBoxLayout(self)
+        # House in the middle, controls in a sidebar on the right that can be hidden.
+        root = QHBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(14)
+
+        centre = QVBoxLayout()
+        centre.setSpacing(8)
+        toggle_row = QHBoxLayout()
+        toggle_row.addStretch(1)
+        self._sidebar_toggle = MetalButton("Ẩn điều khiển ▸", "black", height=34, radius=12.0, point_size=9.5)
+        self._sidebar_toggle.setMinimumWidth(150)
+        self._sidebar_toggle.clicked.connect(self._toggle_sidebar)
+        toggle_row.addWidget(self._sidebar_toggle)
+        centre.addLayout(toggle_row)
 
         house_card = GlassCard()
         house_layout = QVBoxLayout(house_card)
@@ -43,10 +55,25 @@ class HomePanel(ToolPanel):
         for error in self._house_view.load_errors():
             self._log.error(f"Nhà 3D: {error}")
         house_layout.addWidget(self._house_view)
-        root.addWidget(house_card, 1)
+        centre.addWidget(house_card, 1)
+        root.addLayout(centre, 1)
 
-        root.addWidget(self._build_link_card())
-        root.addWidget(self._build_test_card())
+        sidebar_content = QWidget()
+        sidebar_layout = QVBoxLayout(sidebar_content)
+        sidebar_layout.setContentsMargins(0, 0, 0, 0)
+        sidebar_layout.setSpacing(14)
+        sidebar_layout.addWidget(self._build_link_card())
+        sidebar_layout.addWidget(self._build_test_card())
+        sidebar_layout.addStretch(1)
+        self._sidebar = QScrollArea()
+        self._sidebar.setWidgetResizable(True)
+        self._sidebar.setFrameShape(QFrame.Shape.NoFrame)
+        self._sidebar.setFixedWidth(SIDEBAR_WIDTH)
+        self._sidebar.setStyleSheet("QScrollArea { background: transparent; } QScrollArea > QWidget > QWidget { background: transparent; }")
+        self._sidebar.setWidget(sidebar_content)
+        root.addWidget(self._sidebar)
+
+        self._set_sidebar_visible(bool(self._values.get("sidebar_visible", True)))
         self._refresh_ports()
         self._show_state(self._home.snapshot())
 
@@ -73,7 +100,8 @@ class HomePanel(ToolPanel):
         self._address_label = QLabel("")
         self._address_label.setObjectName("caption")
         self._address_label.setWordWrap(True)
-        row = QHBoxLayout()
+        row = QVBoxLayout()
+        row.setSpacing(8)
         self._refresh_button = MetalButton("Làm mới", "black", height=44)
         self._refresh_button.clicked.connect(self._refresh_ports)
         self._start_button = MetalButton("Chạy Node giả", "white", height=44)
@@ -82,7 +110,7 @@ class HomePanel(ToolPanel):
         self._stop_button.clicked.connect(self._stop_node)
         self._stop_button.setEnabled(False)
         for button in (self._refresh_button, self._start_button, self._stop_button):
-            row.addWidget(button, 1)
+            row.addWidget(button)
         layout.addWidget(caption)
         layout.addWidget(self._mode_combo)
         layout.addWidget(self._tcp_port_spin)
@@ -114,6 +142,7 @@ class HomePanel(ToolPanel):
         self._values["last_command"] = self._command_edit.text().strip()
         self._values["mode"] = self._mode_combo.currentText()
         self._values["tcp_port"] = self._tcp_port_spin.value()
+        self._values["sidebar_visible"] = self._sidebar.isVisibleTo(self)
 
     def shutdown(self) -> None:
         self._stop_node()
@@ -146,6 +175,13 @@ class HomePanel(ToolPanel):
             raise ValueError(f"Tool home không có lệnh '{name}'. Gõ home help để xem danh sách.")
 
     # --- one code path for buttons and typed commands ---
+
+    def _toggle_sidebar(self) -> None:
+        self._set_sidebar_visible(not self._sidebar.isVisibleTo(self))
+
+    def _set_sidebar_visible(self, visible: bool) -> None:
+        self._sidebar.setVisible(visible)
+        self._sidebar_toggle.setText("Ẩn điều khiển ▸" if visible else "◂ Hiện điều khiển")
 
     def _mode_changed(self, mode: str) -> None:
         wifi = mode == WIFI_MODE
