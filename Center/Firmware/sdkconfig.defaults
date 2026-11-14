@@ -1,0 +1,37 @@
+# Center firmware, ESP32-S31-Function-CoreBoard-1 (ESP32-S31-WROOM-3, 16 MB flash).
+# ESP-IDF v6.1 or later, S31 is a preview target:  idf.py --preview set-target esp32s31
+# NOT set on purpose (facts still to confirm): flash mode/frequency.
+# PSRAM below follows the IDF S31 Kconfig reference (only 8-line mode exists; 200 MHz is below the 250 MHz maximum): CONFIRM against the board.
+
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_PARTITION_TABLE_FILENAME="partitions.csv"
+
+# Console on the USB-C-to-UART port (UART0, GPIO58/59). Change here if the USB Serial/JTAG port is used instead.
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_UART_BAUDRATE=115200
+
+# BLE provisioning: NimBLE, LE only (no Classic)
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BT_BLUEDROID_ENABLED=n
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
+CONFIG_BT_NIMBLE_ROLE_CENTRAL=n
+CONFIG_BT_NIMBLE_ROLE_OBSERVER=n
+
+# Rollback support for the OTA slots (Wi-Fi OTA itself comes later)
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+
+CONFIG_LOG_DEFAULT_LEVEL_INFO=y
+
+# PSRAM (16 MB in the module): wake-word engine and audio buffers need it
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_200M=y
+CONFIG_SPIRAM_USE_MALLOC=y
+
+# ESP-SR: wake word "Hey Kira" only, no command-recognition models (voice commands go through Gemini later)
+CONFIG_SR_WN_WN9_HEYKIRA_TTS3=y
+CONFIG_SR_MN_CN_NONE=y
+CONFIG_SR_MN_EN_NONE=y

@@ -1,40 +1,38 @@
-# Center Firmware plan (draft, awaiting user correction)
+# Center Firmware plan (ESP32-S31-Function-CoreBoard-1)
 
-> 2026-11-13: Center moved to ESP32-S31 Function CoreBoard (meetings/2026-11-13_esp32s31_pivot.md). Everything below is the ESP32-S3 Audio plan (branch `esp32s3-audio`); redo board/ and codec parts for S31 once its docs are given. New step candidates: BLE config service, simulated-home hub logic.
+Scope: Center/Firmware only (ESP-IDF >= v6.1, ESP32-S31 is a preview target: `idf.py --preview set-target esp32s31`).
+Cross-board design: architecture.md, meetings/. CLI-first: every feature has a console command that tests it and a
+`check <name>: PASS|FAIL|INFO` line. The agent never builds or flashes; the user does. The earlier ESP32-S3 Audio
+plan lives on branch `esp32s3-audio`.
 
-Scope: Center/Firmware only (ESP-IDF, Waveshare ESP32-S3-AUDIO-Board). Cross-board design: architecture.md, meetings/. CLI-first: every feature has a console test command + a Tools-hub checklist entry. Never build/flash from the agent.
-
-## Layers (skill coding-embedded)
-- board/ : constants only. UART1 TX=GPIO17 RX=GPIO18 (camera connector), I2C GPIO10/11, I2S GPIO12-16, PA_EN=EXIO8 (TCA9555), buttons KEY1-3 = EXIO9-11.
-- 0_hal : uart, nvs, wifi, i2s, i2c wrappers.
-- 1_driver : node UART transport, ES8311 (speaker) / ES7210 (mics) codec, TCA9555.
-- 2_protocol : frame codec (SOF 0xA5|LEN|ID|FLAGS|SEQ|PAYLOAD|CRC16 CCITT-FALSE), handshake (HELLO/HELLO_ACK/PING), help fetch in chunks, codebook parser (help text -> command/arg indices), text->hex encoder and reply decoder (int16 sensors).
-- 3_service : node registry (ID -> help cache by hash), command dispatcher (send, wait reply, timeout/retry), console service, wifi service, config service (NVS: Wi-Fi, Gemini key), Gemini client (voice + function call), safety (allowlist; OTA frames never exposed to AI).
-- 4_app : features, each with its own help.txt: console, node link/status, wifi, config, gemini/voice, selftest.
-- main : entrypoint only wires layers.
-
-## Partition table (first flash, 16MB)
-nvs, otadata, ota_0, ota_1 (two slots from day one), room for NVS key storage. Wi-Fi OTA code later.
+## Layers (components/ in Center/Firmware)
+- board    : constants only (UART0 GPIO58/59, BOOT GPIO61, RGB LED GPIO60). Audio pins missing on purpose.
+- hal      : hal_nvs, hal_wifi, hal_net (UDP broadcast, TCP client), hal_ble (NimBLE peripheral).
+- protocol : frame_codec (SOF 0xA5|LEN|ID|FLAGS|SEQ|PAYLOAD|CRC16), codebook (help text -> command/arg ids), wire_protocol.h (draft kinds).
+- service  : config_service (NVS), wifi_service, ble_provisioning_service (custom GATT), home_link_service (discovery, TCP, HELLO, help fetch, commands).
+- app      : console, wifi, ble, node (+ ID01..ID04), selftest, heartbeat; each folder has help.txt.
+- main     : wiring only.
 
 ## Steps
 | # | Step | Status | Notes |
 |---|---|---|---|
-| 1 | Skeleton, board constants, partition table, console | planned | |
-| 2 | UART transport + frame codec + CRC | planned | |
-| 3 | Handshake + help fetch + codebook parser | planned | |
-| 4 | Console: `ID02 help`, `ID02 LED GREEN` -> hex -> reply | planned | |
-| 5 | Wi-Fi + NVS config commands (set Wi-Fi, set Gemini key) | planned | |
-| 6 | Gemini text + function call (node command tool) | planned | |
-| 7 | Voice: mics/speaker/codec + Gemini audio | planned | |
-| 8 | Self-test commands + hub checklist entries | planned | per feature |
+| 1 | Skeleton, partitions (2 OTA slots), sdkconfig.defaults, console | written, unverified | PSRAM/flash mode not set (unknown) |
+| 2 | Frame codec + CRC + codebook | written, unverified | `selftest codec` |
+| 3 | Wi-Fi + NVS config | written, unverified | `wifi ...`, `selftest wifi` |
+| 4 | BLE provisioning (custom GATT, NimBLE) | written, unverified | `ble status`, `selftest ble`; PC tool `s31` |
+| 5 | Home link over Wi-Fi (UDP discovery, TCP, HELLO, help, commands) | written, unverified | `node ...`, `ID02 ...`, `selftest link`; PC tool `home` |
+| 6 | Gemini text + function call (node command tool) | planned | needs Gemini access mode decision |
+| 7a | Audio: ES8311 codec, mic level, speaker tone | written, unverified | `audio ...`, `selftest audio`; pins confirmed by the user 2026-11-14 (source: esp-board-manager) |
+| 7b | Wake word "Hey Kira" (ESP-SR AFE + WakeNet) | written, unverified | `wake status`, `selftest wake`; WakeNet9 on S31 unconfirmed; PSRAM 200 MHz OCT assumed |
+| 7c | After the wake word: record command, send to Gemini, drive the home | planned | needs Gemini access mode decision (item 3) |
+| 8 | Hub checklist entries for every selftest | planned | |
+| 9 | Wi-Fi OTA (slots already in the table) | planned (later) | |
 
 ## Not in this phase
-Display, Wi-Fi OTA, MAC/crypto, IRQ line, USB CDC.
-
-## Support tool (proposed)
-PC "fake node" script in Tools/ (venv) answering HELLO/help/commands over a USB-UART adapter, so Center steps 2-4 can be tested before the Node firmware exists.
+Display, MAC/crypto, IRQ line, USB CDC transport, Ethernet.
 
 ## Proposed, pending user
-- Voice trigger: push-to-talk on KEY1-3 or wake word?
-- Gemini access mode (Live audio API vs STT->text) and model.
-- Fake-node tool approved?
+1. (done 2026-11-14) Audio pins confirmed from the esp-board-manager board definition. Still worth checking the I2C/MCLK pins against the schematic.
+2. Console port: UART0 (USB-C-to-UART) is assumed; switch in sdkconfig.defaults if the USB Serial/JTAG port is used.
+3. Gemini access mode (Live audio API vs STT -> text) and model.
+4. BLE password protection: keep custom GATT with LE Secure Connections, or move to Espressif's `network_provisioning` component (BluFi is in maintenance mode).

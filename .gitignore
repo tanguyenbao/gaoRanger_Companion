@@ -2,3 +2,7 @@
 __pycache__/
 build/
 Node/Firmware/.metadata/
+sdkconfig
+sdkconfig.old
+managed_components/
+dependencies.lock

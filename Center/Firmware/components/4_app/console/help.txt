@@ -1,0 +1,2 @@
+console - serial console on UART0 (115200 8N1, USB-C-to-UART port)
+Type `help` for the list of commands. Commands registered by the features: wifi, ble, node, ID02, audio, wake, selftest.

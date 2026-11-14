@@ -35,4 +35,5 @@ Update these while working (write as we go). A formal report is written only whe
 - Voice control of the house is a Center (S31) feature; wake word = "Hey Kira" for now (ESP-SR WakeNet), own-voice wake word to be discussed.
 - ESP32-S31 needs ESP-IDF v6.1 or later.
 - ESP32-S31 pins are not assumed: take them from the board user guide / schematic.
+- Firmware component names (ESP-IDF `components/`): never equal an IDF component name (a same-named project component replaces the IDF one and breaks the build, e.g. `hal`). Tier names follow the `coding-embedded` skill: `board/` (constants, no number), `0_hal`, `1_driver`, `2_protocol`, `3_service`, `4_app`. Center firmware folders renamed 2026-11-14: device -> `1_driver`, protocol -> `2_protocol`, service -> `3_service`, app -> `4_app`. Every console feature in `4_app` has its own `help.txt` (one folder per feature: audio, ble, console, heartbeat, node, selftest, wake, wifi); a new command gets its own feature folder and help.txt, and `console/help.txt` lists all commands.
 - TODO after architecture is settled: update the `coding-embedded` skill with these conventions.

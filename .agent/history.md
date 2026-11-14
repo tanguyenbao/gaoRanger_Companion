@@ -26,3 +26,14 @@
 - OTA meeting opened: meetings/2026-11-12_ota.md (agent proposals, waiting for the user).
 - OTA decided: Center two-slot table from day one; Node OTA implemented LAST, after full MVP code; flash map in meetings/2026-11-12_ota.md.
 - Center firmware plan drafted (layers, steps, partition table); awaiting user correction before coding in the next session.
+
+## 2026-11-14
+- Center firmware first slice written in Center/Firmware (ESP-IDF project, layers board/hal/protocol/service/app, main wires): partitions (2 OTA slots), sdkconfig.defaults, UART console, frame codec + codebook, Wi-Fi + NVS, BLE GATT provisioning (NimBLE), home link over Wi-Fi (UDP discovery + TCP + HELLO + help fetch + text commands), selftest, heartbeat. NOT built, NOT flashed, NOT run: the user builds. Voice/audio not written: pins unknown.
+- Board facts used (from the user guide J2 table): UART0 GPIO58/59, BOOT GPIO61, RGB LED GPIO60. ESP-IDF 6.1 treats ESP32-S31 as a preview target.
+- Audio slice written (user confirmed the esp-board-manager pins on 2026-11-14): board audio pins, hal_audio_bus (I2C + I2S std), device/codec_es8311 (esp_codec_dev), audio_service (capture task, level, tone), wakeword_service (ESP-SR AFE "M" + WakeNet "Hey Kira" wn9_heykira_tts3), console `audio`/`wake`, `selftest audio|wake`, `model` partition (0x820000, 2 MB), PSRAM + ESP-SR sdkconfig defaults. NOT built/flashed/run. Nothing happens after the wake word yet.
+
+## 2026-11-14 (build bring-up)
+- set-target esp32s31 OK after cleaning a half-made build dir; registry error was transient (not reproduced).
+- Build failure traced to the project component `hal` shadowing IDF `hal` (ISS-007); renamed to `0_hal`, REQUIRES updated in device and service.
+- Renamed remaining Center components to the skill's tiers: `1_driver`, `2_protocol`, `3_service`, `4_app`; REQUIRES updated. Not built: leading-digit component names are only proven for `0_hal` once the user builds.
+- help.txt audit in `4_app`: `wake` split out of `audio` into its own feature folder with its own help.txt; `console/help.txt` command list completed (was missing audio, wake).

@@ -1,0 +1,49 @@
+/* Entry point only: starts the layers in order. No feature logic here. */
+
+#include "app_audio.h"
+#include "app_ble.h"
+#include "app_console.h"
+#include "app_heartbeat.h"
+#include "app_node.h"
+#include "app_selftest.h"
+#include "app_wake.h"
+#include "app_wifi.h"
+#include "audio_service.h"
+#include "ble_provisioning_service.h"
+#include "config_service.h"
+#include "esp_log.h"
+#include "home_link_service.h"
+#include "wakeword_service.h"
+#include "wifi_service.h"
+
+static const char *TAG = "main";
+
+/* Logs the failure and keeps booting the rest, so the console stays reachable to diagnose it. */
+static void report_if_failed(const char *step, esp_err_t result)
+{
+    if (result != ESP_OK) {
+        ESP_LOGE(TAG, "%s failed: %s", step, esp_err_to_name(result));
+    }
+}
+
+void app_main(void)
+{
+    ESP_LOGI(TAG, "GaoRanger Center, ESP32-S31-Function-CoreBoard-1");
+
+    report_if_failed("config_service_init", config_service_init());
+    report_if_failed("wifi_service_start", wifi_service_start());
+    report_if_failed("ble_provisioning_service_start", ble_provisioning_service_start());
+    report_if_failed("home_link_service_start", home_link_service_start());
+
+    report_if_failed("audio_service_start", audio_service_start());
+    report_if_failed("wakeword_service_start", wakeword_service_start());
+
+    report_if_failed("app_wifi_register", app_wifi_register());
+    report_if_failed("app_ble_register", app_ble_register());
+    report_if_failed("app_node_register", app_node_register());
+    report_if_failed("app_audio_register", app_audio_register());
+    report_if_failed("app_wake_register", app_wake_register());
+    report_if_failed("app_selftest_register", app_selftest_register());
+    report_if_failed("app_heartbeat_start", app_heartbeat_start());
+    report_if_failed("app_console_start", app_console_start());
+}

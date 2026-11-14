@@ -1,0 +1,9 @@
+selftest - checks that the PC hub (or a person) can run; each ends with `check <name>: PASS|FAIL|INFO <detail>`
+  selftest codec    CRC16 value 0x29B1, frame round trip with noise in front, bad CRC rejected, codebook encoding
+  selftest wifi     PASS when Wi-Fi has an IP
+  selftest ble      PASS when the BLE provisioning service is advertising or connected
+  selftest link     PASS when the Node link is ready (HELLO done, help cached)
+  selftest audio    plays a 1 kHz beep (a person listens) and reports the microphone samples/peak/rms (INFO)
+  selftest wake     INFO: wake-word model name and detections; FAIL if the engine is not running
+  selftest all      all of the above
+`codec` needs no network. The others read live state and do not change any hardware.

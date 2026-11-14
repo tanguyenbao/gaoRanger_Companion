@@ -1,0 +1,4 @@
+ble - Wi-Fi provisioning over BLE (custom GATT)
+  ble status     off | advertising | connected, and the advertised name (GaoRanger-S31)
+Use the PC hub tool `s31`: scan, pick GaoRanger-S31, send SSID + password, read the status.
+The password is not encrypted on the air yet (issue ISS-002).

@@ -1,0 +1,5 @@
+wake - wake word "Hey Kira" (ESP-SR WakeNet)
+  wake status    model name and number of detections since boot (or "not running")
+Say "Hey Kira" near the board: the log shows `wake word detected` and `wake status` counts it.
+After the wake word nothing else happens yet (command recognition and Gemini are not built).
+The microphone itself is the `audio` feature; `selftest wake` reports the same numbers as INFO.

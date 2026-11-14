@@ -21,3 +21,13 @@ See meetings/2026-11-12_kickoff.md (Waveshare pinout). Decided: UART1 GPIO17 TX,
 
 ## Proposed, pending user
 (none yet)
+
+## Audio pins, CANDIDATES from esp-board-manager (found 2026-11-14, NOT confirmed by the user or the schematic)
+Source: esp_boards/esp32_s31_function_coreboard_1 (board_peripherals.yaml + board_devices.yaml, esp_boards v0.7.2, commit 5a984e5). The file marks I2C and MCLK pins "[TO_BE_CONFIRMED]" and its header comments disagree with its config blocks (IO50/51/52).
+- I2C port 0: SDA 51, SCL 50, 400 kHz. ES8311 address 0x30 (8-bit form, 0x18 7-bit).
+- I2S port 0 (TDM, 2 slots, 48 kHz, 16 bit, mclk x256): MCLK 52, BCLK 53, WS 55, DOUT 56 (ESP -> codec), DIN 54 (codec -> ESP).
+- NS4150B PA enable: GPIO 57, active high, muted at boot. No codec reset pin.
+- Other: BOOT GPIO 61 (active low), WS2812 GPIO 60 (inverted through an NMOS), Ethernet PHY reset GPIO 7.
+- Cross-check against the user guide J2 table: GPIO 50-57 and 7 are not on the J2 header, which fits them being used on the board.
+- The ESP32-S31-Korvo-1 BSP (I2S 2-6, PA 7, codec ES8389) is a DIFFERENT board: do not reuse its pins.
+Status: proposed, pending user. No audio code until confirmed (schematic or the user).
