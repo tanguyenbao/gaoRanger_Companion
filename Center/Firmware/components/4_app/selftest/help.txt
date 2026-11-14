@@ -5,5 +5,7 @@ selftest - checks that the PC hub (or a person) can run; each ends with `check <
   selftest link     PASS when the Node link is ready (HELLO done, help cached)
   selftest audio    plays a 1 kHz beep (a person listens) and reports the microphone samples/peak/rms (INFO)
   selftest wake     INFO: wake-word model name and detections; FAIL if the engine is not running
+  selftest light    INFO: plays the wake pattern then the goodbye pattern (LED colours + notes); a person looks and listens
+  selftest gemini   PASS when an API key and a model are stored and Wi-Fi is up (nothing is sent to Google); FAIL says what is missing
   selftest all      all of the above
 `codec` needs no network. The others read live state and do not change any hardware.

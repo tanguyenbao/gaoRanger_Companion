@@ -21,7 +21,7 @@ static void heartbeat_task(void *parameter)
         wifi_service_get_status_text(wifi_status, sizeof(wifi_status));
         const hal_ble_state_t ble_state = ble_provisioning_service_get_state();
         ESP_LOGI(TAG, "wifi=%s ble=%s link=%s audio=%s wake=%s detections=%u", wifi_status,
-                 ble_state == HAL_BLE_STATE_CONNECTED ? "connected" : (ble_state == HAL_BLE_STATE_ADVERTISING ? "advertising" : "off"),
+                 ble_state == HAL_BLE_STATE_CONNECTED ? "connected" : (ble_state == HAL_BLE_STATE_ADVERTISING ? "advertising" : (ble_state == HAL_BLE_STATE_PAUSED ? "paused" : "off")),
                  home_link_service_state_text(home_link_service_get_state()), audio_service_is_running() ? "on" : "off",
                  wakeword_service_is_running() ? "on" : "off", (unsigned)wakeword_service_get_detection_count());
         vTaskDelay(pdMS_TO_TICKS(HEARTBEAT_PERIOD_MS));

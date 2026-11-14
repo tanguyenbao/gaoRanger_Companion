@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ui.panels.base import ToolCommand, ToolContext, ToolPanel
+from ui.panels.gemini_panel import GEMINI_COMMANDS, GeminiPanel
 from ui.panels.home_panel import HOME_COMMANDS, HomePanel
 from ui.panels.s31_panel import S31_COMMANDS, S31Panel
 
@@ -29,6 +30,13 @@ TOOLS: list[ToolEntry] = [
         create_panel=S31Panel,
         help_files=(APP_ROOT / "features" / "ble_config" / "help.txt",),
         commands=S31_COMMANDS,
+    ),
+    ToolEntry(
+        tool_id="gemini",
+        title="Cấu hình Gemini (Wi-Fi)",
+        create_panel=GeminiPanel,
+        help_files=(APP_ROOT / "features" / "gemini_config" / "help.txt",),
+        commands=GEMINI_COMMANDS,
     ),
     ToolEntry(
         tool_id="home",

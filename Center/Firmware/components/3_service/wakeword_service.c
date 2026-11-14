@@ -1,5 +1,6 @@
 #include "wakeword_service.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "audio_service.h"
@@ -8,16 +9,21 @@
 #include "esp_afe_sr_models.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "model_path.h"
 
 #define DETECT_TASK_STACK    6144
 #define DETECT_TASK_PRIORITY 5
+#define FETCH_WAIT_MS        100     /* the detect task looks at the stop flag this often */
+#define STOP_WAIT_MS         3000
 
 static const char *TAG = "wakeword";
 
+static srmodel_list_t *model_list;
 static const esp_afe_sr_iface_t *afe_handle;
 static esp_afe_sr_data_t *afe_data;
 static int16_t *feed_buffer;
@@ -25,6 +31,8 @@ static size_t feed_chunk_samples;
 static size_t feed_fill;
 
 static bool running;
+static volatile bool stop_requested;
+static SemaphoreHandle_t detect_task_done;
 static volatile uint32_t detection_count;
 static char model_name[48];
 static wakeword_callback_t detection_callback;
@@ -51,9 +59,12 @@ static void on_capture_chunk(const int16_t *samples, size_t sample_count, void *
 static void detect_task(void *parameter)
 {
     (void)parameter;
-    for (;;) {
-        afe_fetch_result_t *result = afe_handle->fetch(afe_data);
-        if (result == NULL || result->ret_value == ESP_FAIL) {
+    while (!stop_requested) {
+        afe_fetch_result_t *result = afe_handle->fetch_with_delay(afe_data, pdMS_TO_TICKS(FETCH_WAIT_MS));
+        if (result == NULL || result->ret_value == ESP_ERR_TIMEOUT) {
+            continue;
+        }
+        if (result->ret_value == ESP_FAIL) {
             ESP_LOGW(TAG, "AFE fetch failed");
             vTaskDelay(pdMS_TO_TICKS(100));
             continue;
@@ -66,21 +77,34 @@ static void detect_task(void *parameter)
             }
         }
     }
+    xSemaphoreGive(detect_task_done);
+    vTaskDelete(NULL);
 }
 
 esp_err_t wakeword_service_start(void)
 {
+    if (running) {
+        return ESP_OK;
+    }
     if (!audio_service_is_running()) {
         return ESP_ERR_INVALID_STATE;
     }
-    srmodel_list_t *models = esp_srmodel_init("model");
-    if (models == NULL) {
+    if (detect_task_done == NULL) {
+        detect_task_done = xSemaphoreCreateBinary();
+        if (detect_task_done == NULL) {
+            return ESP_ERR_NO_MEM;
+        }
+    }
+    model_list = esp_srmodel_init("model");
+    if (model_list == NULL) {
         ESP_LOGE(TAG, "no model found in the `model` partition (was the model flashed?)");
         return ESP_ERR_NOT_FOUND;
     }
     /* "M" = one microphone channel, no playback reference. LOW_COST = quantised, lighter on the CPU. */
-    afe_config_t *afe_config = afe_config_init("M", models, AFE_TYPE_SR, AFE_MODE_LOW_COST);
+    afe_config_t *afe_config = afe_config_init("M", model_list, AFE_TYPE_SR, AFE_MODE_LOW_COST);
     if (afe_config == NULL) {
+        esp_srmodel_deinit(model_list);
+        model_list = NULL;
         return ESP_FAIL;
     }
     if (afe_config->wakenet_model_name != NULL) {
@@ -91,21 +115,58 @@ esp_err_t wakeword_service_start(void)
     afe_config_free(afe_config);
     if (afe_data == NULL) {
         ESP_LOGE(TAG, "AFE could not be created (PSRAM configured and found?)");
+        esp_srmodel_deinit(model_list);
+        model_list = NULL;
         return ESP_ERR_NO_MEM;
     }
 
     feed_chunk_samples = (size_t)afe_handle->get_feed_chunksize(afe_data) * (size_t)afe_handle->get_feed_channel_num(afe_data);
     feed_buffer = heap_caps_malloc(feed_chunk_samples * sizeof(int16_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     if (feed_buffer == NULL) {
+        afe_handle->destroy(afe_data);
+        afe_data = NULL;
+        esp_srmodel_deinit(model_list);
+        model_list = NULL;
         return ESP_ERR_NO_MEM;
     }
     feed_fill = 0;
+    stop_requested = false;
     if (xTaskCreate(detect_task, "wakeword_detect", DETECT_TASK_STACK, NULL, DETECT_TASK_PRIORITY, NULL) != pdPASS) {
+        free(feed_buffer);
+        feed_buffer = NULL;
+        afe_handle->destroy(afe_data);
+        afe_data = NULL;
+        esp_srmodel_deinit(model_list);
+        model_list = NULL;
         return ESP_ERR_NO_MEM;
     }
     audio_service_set_capture_consumer(on_capture_chunk, NULL);
     running = true;
     ESP_LOGI(TAG, "listening for '%s' (feed chunk %u samples)", model_name, (unsigned)feed_chunk_samples);
+    return ESP_OK;
+}
+
+esp_err_t wakeword_service_stop(void)
+{
+    if (!running) {
+        return ESP_OK;
+    }
+    /* Order matters: no more audio into the AFE, then the detect task leaves its loop, then the AFE and its memory go. */
+    audio_service_set_capture_consumer(NULL, NULL);
+    stop_requested = true;
+    if (xSemaphoreTake(detect_task_done, pdMS_TO_TICKS(STOP_WAIT_MS)) != pdTRUE) {
+        ESP_LOGE(TAG, "detect task did not stop, the wake-word engine stays allocated");
+        return ESP_ERR_TIMEOUT;
+    }
+    afe_handle->destroy(afe_data);
+    afe_data = NULL;
+    free(feed_buffer);
+    feed_buffer = NULL;
+    esp_srmodel_deinit(model_list);
+    model_list = NULL;
+    running = false;
+    ESP_LOGI(TAG, "wake-word engine stopped, memory released (free heap %u, free PSRAM %u)",
+             (unsigned)esp_get_free_heap_size(), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
     return ESP_OK;
 }
 

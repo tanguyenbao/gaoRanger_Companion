@@ -37,3 +37,11 @@
 - Build failure traced to the project component `hal` shadowing IDF `hal` (ISS-007); renamed to `0_hal`, REQUIRES updated in device and service.
 - Renamed remaining Center components to the skill's tiers: `1_driver`, `2_protocol`, `3_service`, `4_app`; REQUIRES updated. Not built: leading-digit component names are only proven for `0_hal` once the user builds.
 - help.txt audit in `4_app`: `wake` split out of `audio` into its own feature folder with its own help.txt; `console/help.txt` command list completed (was missing audio, wake).
+
+## 2026-11-14 (Gemini Live assistant)
+- User decisions: Gemini Live API over WebSocket; API key in NVS; stream only between wake word and goodbye (wake engine stopped to free RAM); LED flashes several colours together with several notes; Gemini can end the session (tool end_session) and the wake word comes back; model list refreshable from the PC tool.
+- Firmware written (not built): hal_led (WS2812 via RMT), feedback_service, wakeword stop/start, gemini_live_service, assistant_service, config_link_service, app_gemini (`gemini ...` console + TCP), selftest light/gemini, audio gain range fixed to 0..42 dB (ES8311 6 dB steps, from es8311.c), config_service stores key/model/mic gain/volume.
+- Hub tool `gemini` written and checked headless against a fake board: key, Refresh models, model, mic, volume, start/stop, status.
+- Gemini Live protocol read through agy (1 job, Gemini 3.8 Flash Medium), then spot-checked against ai.google.dev; agy's model names were stale/odd and were not used.
+- Boot hang in ESP-SR flash_model_info while creating the wake-word engine (ISS-011); wake engine now starts last in app_main so console/gemini/config link come up first.
+- Choppy voice (ISS-012): Wi-Fi power save off + BLE paused during a Gemini session (hal_wifi_set_power_save, hal_ble_set_paused, state PAUSED), session stats in `gemini status` (and in the hub tool). Pre-buffer not done.

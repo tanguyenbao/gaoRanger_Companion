@@ -45,6 +45,19 @@
       "help": "features/ble_config/help.txt"
     },
     {
+      "keyword": "gemini_config",
+      "title": "Cấu hình Gemini Live qua Wi-Fi",
+      "arguments": [
+        "host",
+        "api_key",
+        "model",
+        "mic_gain_db",
+        "volume"
+      ],
+      "module": "features.gemini_config.feature",
+      "help": "features/gemini_config/help.txt"
+    },
+    {
       "keyword": "home_sim",
       "title": "Nhà thông minh mô phỏng",
       "arguments": [

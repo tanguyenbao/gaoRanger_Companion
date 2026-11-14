@@ -21,10 +21,11 @@ plan lives on branch `esp32s3-audio`.
 | 3 | Wi-Fi + NVS config | written, unverified | `wifi ...`, `selftest wifi` |
 | 4 | BLE provisioning (custom GATT, NimBLE) | written, unverified | `ble status`, `selftest ble`; PC tool `s31` |
 | 5 | Home link over Wi-Fi (UDP discovery, TCP, HELLO, help, commands) | written, unverified | `node ...`, `ID02 ...`, `selftest link`; PC tool `home` |
-| 6 | Gemini text + function call (node command tool) | planned | needs Gemini access mode decision |
+| 6 | Gemini Live: WebSocket session, tools `node_command` + `end_session` | written, unverified | decided 2026-11-14: Live API, plain API key in NVS; `gemini_live_service` |
 | 7a | Audio: ES8311 codec, mic level, speaker tone | written, unverified | `audio ...`, `selftest audio`; pins confirmed by the user 2026-11-14 (source: esp-board-manager) |
 | 7b | Wake word "Hey Kira" (ESP-SR AFE + WakeNet) | written, unverified | `wake status`, `selftest wake`; WakeNet9 on S31 unconfirmed; PSRAM 200 MHz OCT assumed |
-| 7c | After the wake word: record command, send to Gemini, drive the home | planned | needs Gemini access mode decision (item 3) |
+| 7c | After the wake word: LED + sounds, stop wake engine (frees RAM), Gemini Live session, goodbye -> engine restarts | written, unverified | `assistant_service`, `feedback_service`; `gemini start` tests it without the wake word |
+| 7d | Wi-Fi config link (TCP 47610 + UDP 47602) and `gemini` command: key, model, mic gain, volume | written, unverified | `config_link_service`, `app_gemini`; PC tool `gemini` |
 | 8 | Hub checklist entries for every selftest | planned | |
 | 9 | Wi-Fi OTA (slots already in the table) | planned (later) | |
 
@@ -34,5 +35,5 @@ Display, MAC/crypto, IRQ line, USB CDC transport, Ethernet.
 ## Proposed, pending user
 1. (done 2026-11-14) Audio pins confirmed from the esp-board-manager board definition. Still worth checking the I2C/MCLK pins against the schematic.
 2. Console port: UART0 (USB-C-to-UART) is assumed; switch in sdkconfig.defaults if the USB Serial/JTAG port is used.
-3. Gemini access mode (Live audio API vs STT -> text) and model.
+3. (decided 2026-11-14) Gemini Live API over WebSocket. The model is chosen from the PC tool (Refresh models lists the models that support bidiGenerateContent); the firmware has no default model name on purpose.
 4. BLE password protection: keep custom GATT with LE Secure Connections, or move to Espressif's `network_provisioning` component (BluFi is in maintenance mode).

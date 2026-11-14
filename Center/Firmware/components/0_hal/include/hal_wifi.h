@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdbool.h>
+
 #include "esp_err.h"
 
 /* Wi-Fi station wrapper. Events are reported through one callback (called from the system event task). */
@@ -19,3 +21,7 @@ esp_err_t hal_wifi_init(hal_wifi_event_callback_t callback);
 esp_err_t hal_wifi_connect(const char *ssid, const char *password);
 
 esp_err_t hal_wifi_disconnect(void);
+
+/* true = modem sleep (the default after hal_wifi_init, low power, packets arrive on beacon boundaries);
+ * false = radio always on (lower latency and steadier delivery, for audio streaming). Station mode only. */
+esp_err_t hal_wifi_set_power_save(bool enabled);

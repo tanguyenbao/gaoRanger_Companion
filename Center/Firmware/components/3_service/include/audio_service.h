@@ -32,7 +32,12 @@ audio_level_t audio_service_take_level(void);
 /* Plays a sine tone and returns when it has been written to the codec. frequency 100..4000 Hz, duration 10..3000 ms. */
 esp_err_t audio_service_play_tone(uint32_t frequency_hz, uint32_t duration_ms);
 
+/* Plays 16 kHz mono 16 bit samples and returns when they have been written to the codec (the codec's own rate). */
+esp_err_t audio_service_play_pcm(const int16_t *samples, size_t sample_count);
+
 esp_err_t audio_service_set_volume(int percent);
+
+/* gain_db 0..42; the ES8311 amplifier has 6 dB steps (0, 6, 12 ... 42), other values round down to the step. */
 esp_err_t audio_service_set_mic_gain(float gain_db);
 
 /* True once the codec answered on I2C and the capture task is running. */

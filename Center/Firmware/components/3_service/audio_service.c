@@ -156,6 +156,20 @@ esp_err_t audio_service_play_tone(uint32_t frequency_hz, uint32_t duration_ms)
     return result;
 }
 
+esp_err_t audio_service_play_pcm(const int16_t *samples, size_t sample_count)
+{
+    if (!running) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (samples == NULL || sample_count == 0) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    xSemaphoreTake(playback_mutex, portMAX_DELAY);
+    const esp_err_t result = codec_es8311_write(samples, sample_count * sizeof(int16_t));
+    xSemaphoreGive(playback_mutex);
+    return result;
+}
+
 esp_err_t audio_service_set_volume(int percent)
 {
     if (!running || percent < 0 || percent > 100) {
@@ -166,7 +180,8 @@ esp_err_t audio_service_set_volume(int percent)
 
 esp_err_t audio_service_set_mic_gain(float gain_db)
 {
-    if (!running || gain_db < 0.0f || gain_db > 40.0f) {
+    /* ES8311 microphone amplifier: 0..42 dB in 6 dB steps (esp_codec_dev rounds down to the step). */
+    if (!running || gain_db < 0.0f || gain_db > 42.0f) {
         return running ? ESP_ERR_INVALID_ARG : ESP_ERR_INVALID_STATE;
     }
     return codec_es8311_set_mic_gain(gain_db);

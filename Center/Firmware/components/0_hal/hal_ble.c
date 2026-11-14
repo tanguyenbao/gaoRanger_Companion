@@ -15,6 +15,8 @@ static uint8_t own_address_type;
 static char advertised_name[32];
 static const ble_uuid128_t *advertised_service_uuid;
 static volatile hal_ble_state_t current_state = HAL_BLE_STATE_OFF;
+static volatile bool paused;
+static uint16_t connection_handle = BLE_HS_CONN_HANDLE_NONE;
 
 static void start_advertising(void);
 
@@ -24,6 +26,7 @@ static int on_gap_event(struct ble_gap_event *event, void *argument)
     switch (event->type) {
     case BLE_GAP_EVENT_CONNECT:
         if (event->connect.status == 0) {
+            connection_handle = event->connect.conn_handle;
             current_state = HAL_BLE_STATE_CONNECTED;
             ESP_LOGI(TAG, "central connected");
         } else {
@@ -32,6 +35,7 @@ static int on_gap_event(struct ble_gap_event *event, void *argument)
         break;
     case BLE_GAP_EVENT_DISCONNECT:
         ESP_LOGI(TAG, "central disconnected (reason %d)", event->disconnect.reason);
+        connection_handle = BLE_HS_CONN_HANDLE_NONE;
         start_advertising();
         break;
     case BLE_GAP_EVENT_ADV_COMPLETE:
@@ -45,6 +49,10 @@ static int on_gap_event(struct ble_gap_event *event, void *argument)
 
 static void start_advertising(void)
 {
+    if (paused) {
+        current_state = HAL_BLE_STATE_PAUSED;
+        return;
+    }
     struct ble_hs_adv_fields advertising_fields;
     memset(&advertising_fields, 0, sizeof(advertising_fields));
     advertising_fields.flags = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP;
@@ -130,4 +138,28 @@ esp_err_t hal_ble_start(const char *device_name, const struct ble_gatt_svc_def *
 hal_ble_state_t hal_ble_get_state(void)
 {
     return current_state;
+}
+
+esp_err_t hal_ble_set_paused(bool should_pause)
+{
+    if (should_pause == paused) {
+        return ESP_OK;
+    }
+    paused = should_pause;
+    if (should_pause) {
+        if (current_state == HAL_BLE_STATE_ADVERTISING) {
+            ble_gap_adv_stop();
+        } else if (current_state == HAL_BLE_STATE_CONNECTED && connection_handle != BLE_HS_CONN_HANDLE_NONE) {
+            ble_gap_terminate(connection_handle, BLE_ERR_REM_USER_CONN_TERM);   /* the disconnect event keeps it silent */
+        }
+        current_state = HAL_BLE_STATE_PAUSED;
+        ESP_LOGI(TAG, "paused (radio left to Wi-Fi)");
+        return ESP_OK;
+    }
+    ESP_LOGI(TAG, "resumed");
+    if (current_state == HAL_BLE_STATE_PAUSED) {
+        current_state = HAL_BLE_STATE_OFF;
+        start_advertising();
+    }
+    return ESP_OK;
 }

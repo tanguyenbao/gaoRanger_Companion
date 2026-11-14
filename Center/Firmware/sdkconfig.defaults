@@ -35,3 +35,7 @@ CONFIG_SPIRAM_USE_MALLOC=y
 CONFIG_SR_WN_WN9_HEYKIRA_TTS3=y
 CONFIG_SR_MN_CN_NONE=y
 CONFIG_SR_MN_EN_NONE=y
+
+# TLS to generativelanguage.googleapis.com (Gemini Live): the server sends GTS Root R4 cross-signed by the legacy
+# "GlobalSign Root CA" (R1), which is not in the default bundle. This makes mbedTLS accept it through the bundled GTS Root R4.
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_CROSS_SIGNED_VERIFY=y

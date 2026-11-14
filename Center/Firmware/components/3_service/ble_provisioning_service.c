@@ -128,3 +128,8 @@ hal_ble_state_t ble_provisioning_service_get_state(void)
 {
     return hal_ble_get_state();
 }
+
+esp_err_t ble_provisioning_service_set_paused(bool paused)
+{
+    return hal_ble_set_paused(paused);
+}

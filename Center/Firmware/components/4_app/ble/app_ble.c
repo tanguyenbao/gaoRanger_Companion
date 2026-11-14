@@ -11,6 +11,7 @@ static const char *state_text(hal_ble_state_t state)
     switch (state) {
     case HAL_BLE_STATE_ADVERTISING: return "advertising";
     case HAL_BLE_STATE_CONNECTED: return "connected";
+    case HAL_BLE_STATE_PAUSED: return "paused (a Gemini session is running)";
     default: return "off";
     }
 }

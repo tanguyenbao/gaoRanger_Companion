@@ -3,6 +3,7 @@
 #include "app_audio.h"
 #include "app_ble.h"
 #include "app_console.h"
+#include "app_gemini.h"
 #include "app_heartbeat.h"
 #include "app_node.h"
 #include "app_selftest.h"
@@ -13,6 +14,8 @@
 #include "config_service.h"
 #include "esp_log.h"
 #include "home_link_service.h"
+#include "assistant_service.h"
+#include "feedback_service.h"
 #include "wakeword_service.h"
 #include "wifi_service.h"
 
@@ -36,14 +39,23 @@ void app_main(void)
     report_if_failed("home_link_service_start", home_link_service_start());
 
     report_if_failed("audio_service_start", audio_service_start());
-    report_if_failed("wakeword_service_start", wakeword_service_start());
+    report_if_failed("feedback_service_start", feedback_service_start());
+    report_if_failed("assistant_service_start", assistant_service_start());
 
     report_if_failed("app_wifi_register", app_wifi_register());
     report_if_failed("app_ble_register", app_ble_register());
     report_if_failed("app_node_register", app_node_register());
     report_if_failed("app_audio_register", app_audio_register());
     report_if_failed("app_wake_register", app_wake_register());
+    report_if_failed("app_gemini_register", app_gemini_register());
     report_if_failed("app_selftest_register", app_selftest_register());
     report_if_failed("app_heartbeat_start", app_heartbeat_start());
     report_if_failed("app_console_start", app_console_start());
+    feedback_service_play(FEEDBACK_READY);
+
+    /* Last on purpose: creating the wake-word engine is heavy (it unpacks the model) and, if it ever hangs, the console,
+     * the `gemini` commands and the configuration link are already up and the log says where it stopped. */
+    ESP_LOGI(TAG, "starting the wake-word engine, this can take a while");
+    report_if_failed("wakeword_service_start", wakeword_service_start());
+    ESP_LOGI(TAG, "wake-word engine started");
 }

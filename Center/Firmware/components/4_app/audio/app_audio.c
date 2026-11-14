@@ -49,7 +49,7 @@ static int audio_command(int argc, char **argv)
     }
     if (argc >= 3 && strcmp(argv[1], "gain") == 0) {
         const esp_err_t result = audio_service_set_mic_gain((float)atof(argv[2]));
-        printf(result == ESP_OK ? "audio: microphone gain set\n" : "audio: gain must be 0..40 dB\n");
+        printf(result == ESP_OK ? "audio: microphone gain set\n" : "audio: gain must be 0..42 dB (6 dB steps)\n");
         return result == ESP_OK ? 0 : 1;
     }
     printf("usage: audio status | beep [hz] [ms] | level [seconds] | volume <0-100> | gain <db>\n");

@@ -9,7 +9,7 @@ Status: planned | in-progress | done | blocked. Link issues by id from issue.md.
 | Node `help` served to Center | both | planned | - | codebook, hash-cached |
 | Console `<ID> help`, `<ID> LED GREEN` | Center | planned | - | text -> hex |
 | Hex frame encode/decode (help-derived codes) | both | planned | - | |
-| AI (Gemini, direct WiFi) issues commands | Center | planned | - | voice + display |
+| AI (Gemini Live, direct WiFi) issues commands | Center | written, unverified | ISS-009 | tool node_command; see the Gemini Live assistant row |
 | Node cmd 00 LED RGB on/off/toggle | Node | planned | - | |
 | Node cmd 01 TEXT -> UART print | Node | planned | - | |
 | Node cmd 02 BUZZER on/off | Node | planned | - | |
@@ -18,7 +18,7 @@ Status: planned | in-progress | done | blocked. Link issues by id from issue.md.
 | Node OTA (bootloader, A/B swap, rollback) | Node | planned (last) | - | after all MVP features |
 | Center OTA (two slots, Wi-Fi OTA later) | Center | planned | - | partition table from day one |
 | Center: Wi-Fi connect + status | Center | written, unverified | ISS-005 | `wifi` command, wifi_service |
-| Center: config (Wi-Fi in NVS; Gemini key later) | Center | written, unverified | ISS-005 | config_service |
+| Center: config (Wi-Fi, Gemini key, model, mic gain, volume in NVS) | Center | written, unverified | ISS-005, ISS-008 | config_service |
 | Center: node link over Wi-Fi (discovery, HELLO, PING, help cache, commands) | Center | written, unverified | ISS-005 | `node`, `ID02 ...`, home_link_service |
 | Center: voice (mics, speaker, push-to-talk or wake word TBD) | Center | planned | - | feature voice |
 | Center: selftest commands | Center | written, unverified | ISS-005 | codec, wifi, ble, link |
@@ -28,4 +28,8 @@ Status: planned | in-progress | done | blocked. Link issues by id from issue.md.
 | PC app: smart-home simulator (hub tool `home`) | Tools | in-progress | ISS-003 | 3D house (QtQuick3D) + fake Node over Wi-Fi TCP (UART fallback); S31 firmware client written (unverified, ISS-005); discovery UDP draft |
 | Center: voice control of the house | Center | planned | - | S31; PC mic vs board mic TBD |
 | Git branches per board (3) | repo | done | - | main (neutral), esp32s3-audio, esp32s3-35inch, esp32s31-core |
-| Center: wake word "Hey Kira" (ESP-SR WakeNet) | Center | planned | - | stock model wn9_heykira_tts3 exists; S31 support to verify; custom voice later |
+| Center: wake word "Hey Kira" (ESP-SR WakeNet) | Center | written, unverified | ISS-005, ISS-006 | `wake status`; engine can stop/start (RAM freed during a session) |
+| Center: Gemini Live assistant (wake -> LED+sounds -> WebSocket session -> goodbye -> wake again) | Center | written, unverified | ISS-005, ISS-008, ISS-009, ISS-011, ISS-012 | assistant_service, gemini_live_service, feedback_service; tools node_command + end_session; half duplex |
+| Center: LED + sound feedback (wake, goodbye, error, ready) | Center | written, unverified | ISS-005 | feedback_service, hal_led (WS2812 on GPIO60); `selftest light` |
+| Center: Wi-Fi config link + `gemini` command | Center | written, unverified | ISS-005, ISS-008 | config_link_service TCP 47610 / UDP 47602 |
+| PC app: Gemini config (hub tool `gemini`) | Tools | in-progress | ISS-003, ISS-008 | key, Refresh models (REST models.list filtered by bidiGenerateContent), mic gain 0-42 dB (6 dB steps), volume, test conversation; checked headless against a fake board only |

@@ -79,3 +79,8 @@ esp_err_t hal_wifi_disconnect(void)
 {
     return esp_wifi_disconnect();
 }
+
+esp_err_t hal_wifi_set_power_save(bool enabled)
+{
+    return esp_wifi_set_ps(enabled ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE);
+}

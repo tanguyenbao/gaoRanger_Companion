@@ -3,5 +3,5 @@ audio - speaker and microphone (codec ES8311)
   audio beep [hz] [ms]      play a tone on the speaker (default 1000 Hz, 400 ms); a person listens
   audio level [seconds]     measure the microphone (default 2 s): prints samples, peak, rms; speak or clap meanwhile
   audio volume <0-100>      speaker volume
-  audio gain <db>           microphone gain, 0..40 dB
+  audio gain <db>           microphone gain, 0..42 dB in 6 dB steps (ES8311); not saved, `gemini mic` saves it
 The wake word is the separate `wake` feature.

@@ -1,0 +1,15 @@
+gemini - Gemini Live voice assistant: API key, model, microphone gain, volume, and a manual start (the PC hub tool `gemini` sends these over Wi-Fi)
+  gemini status              key set or missing (never shown), model, mic gain, volume, Wi-Fi, assistant and session state, free memory, and `stats=` of the last session
+                             (audio_msgs, underruns = the speaker ran dry mid-turn, starve_max_ms, gap_max_ms, min_buffer_ms, max_msg_bytes, session_ms, heap/PSRAM free and lowest)
+  gemini key <key>           store the Gemini API key in NVS (plain text on the board, no flash encryption yet); `gemini key clear` deletes it
+  gemini model [<name>]      show or set the Live model (the PC tool lists the models your key can use); "models/" is added when missing
+  gemini mic <0-42>          microphone gain in dB; the ES8311 only has 6 dB steps (0, 6, 12 ... 42), other values round down; saved and applied at boot
+  gemini volume <0-100>      speaker volume, saved and applied at boot
+  gemini start               start a conversation without the wake word (needs key, model and Wi-Fi)
+  gemini stop                end the running conversation
+Flow: say "Hey Kira" -> LED flashes several colours with rising notes, the wake-word engine is stopped to free RAM, Gemini Live
+streams over a WebSocket and answers; Gemini calls node_command for the smart home and end_session when you say goodbye ->
+falling notes, LED off, the wake-word engine starts again. 30 s without any answer, a server goAway or a connection error end it too.
+The microphone is muted while the speaker plays (no echo canceller yet).
+While a conversation runs Wi-Fi modem sleep is OFF and BLE is paused (advertising stops, a connected central is dropped) so the radio is left to the audio stream; both come back when it ends.
+The same commands run on TCP 47610 (the PC tool finds the board by a UDP broadcast on 47602); every answer ends with a line starting `ok` or `error`.

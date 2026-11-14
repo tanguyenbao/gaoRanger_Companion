@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdbool.h>
+
 #include "esp_err.h"
 #include "hal_ble.h"
 
@@ -15,3 +17,6 @@
 esp_err_t ble_provisioning_service_start(void);
 
 hal_ble_state_t ble_provisioning_service_get_state(void);
+
+/* Silences BLE while a Gemini session streams audio (true) and brings advertising back afterwards (false). */
+esp_err_t ble_provisioning_service_set_paused(bool paused);

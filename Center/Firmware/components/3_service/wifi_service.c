@@ -153,3 +153,8 @@ void wifi_service_get_ip_text(char *buffer, size_t buffer_size)
     strlcpy(buffer, ip_text, buffer_size);
     xSemaphoreGive(state_mutex);
 }
+
+esp_err_t wifi_service_set_power_save(bool enabled)
+{
+    return hal_wifi_set_power_save(enabled);
+}

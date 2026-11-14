@@ -25,3 +25,6 @@ void wifi_service_get_status_text(char *buffer, size_t buffer_size);
 
 /* Copies the IPv4 address text (empty when not connected). */
 void wifi_service_get_ip_text(char *buffer, size_t buffer_size);
+
+/* Switches Wi-Fi modem sleep on (the normal state) or off (a Gemini session streams audio and needs steady delivery). */
+esp_err_t wifi_service_set_power_save(bool enabled);

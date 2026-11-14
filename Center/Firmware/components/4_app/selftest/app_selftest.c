@@ -5,8 +5,12 @@
 
 #include "audio_service.h"
 #include "ble_provisioning_service.h"
+#include "config_service.h"
 #include "codebook.h"
 #include "esp_console.h"
+#include "feedback_service.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "frame_codec.h"
 #include "home_link_service.h"
 #include "wakeword_service.h"
@@ -103,6 +107,10 @@ static int check_wifi(void)
 static int check_ble(void)
 {
     const hal_ble_state_t state = ble_provisioning_service_get_state();
+    if (state == HAL_BLE_STATE_PAUSED) {
+        printf("check ble: INFO paused on purpose while a Gemini session runs\n");
+        return 0;
+    }
     if (state == HAL_BLE_STATE_OFF) {
         printf("check ble: FAIL not advertising\n");
         return 1;
@@ -158,6 +166,41 @@ static int check_wake(void)
     return 0;
 }
 
+/* The LED and the speaker cannot be judged by the board: it plays the two patterns and a person looks and listens (INFO). */
+static int check_light(void)
+{
+    feedback_service_play(FEEDBACK_WAKE);
+    vTaskDelay(pdMS_TO_TICKS(1200));
+    feedback_service_play(FEEDBACK_GOODBYE);
+    vTaskDelay(pdMS_TO_TICKS(900));
+    printf("check light: INFO played the wake pattern (red, orange, green, blue + rising notes) then the goodbye pattern (pink, violet, blue + falling notes); the LED ends off\n");
+    return 0;
+}
+
+/* PASS only when a conversation could start: key stored, model chosen, Wi-Fi up. Nothing is sent to Google. */
+static int check_gemini(void)
+{
+    char key[CONFIG_GEMINI_KEY_MAX_LENGTH + 1];
+    char model[CONFIG_GEMINI_MODEL_MAX_LENGTH + 1];
+    const bool key_present = config_service_load_gemini_key(key);
+    memset(key, 0, sizeof(key));
+    config_service_load_gemini_model(model);
+    if (!key_present) {
+        printf("check gemini: FAIL no API key stored (send `gemini key <key>`)\n");
+        return 1;
+    }
+    if (model[0] == '\0') {
+        printf("check gemini: FAIL no model chosen (send `gemini model <name>`)\n");
+        return 1;
+    }
+    if (!wifi_service_is_connected()) {
+        printf("check gemini: FAIL Wi-Fi is not connected\n");
+        return 1;
+    }
+    printf("check gemini: PASS key stored, model %s, Wi-Fi up; `gemini start` opens a conversation\n", model);
+    return 0;
+}
+
 static int selftest_command(int argc, char **argv)
 {
     if (argc >= 2 && strcmp(argv[1], "codec") == 0) {
@@ -178,6 +221,12 @@ static int selftest_command(int argc, char **argv)
     if (argc >= 2 && strcmp(argv[1], "wake") == 0) {
         return check_wake();
     }
+    if (argc >= 2 && strcmp(argv[1], "light") == 0) {
+        return check_light();
+    }
+    if (argc >= 2 && strcmp(argv[1], "gemini") == 0) {
+        return check_gemini();
+    }
     if (argc >= 2 && strcmp(argv[1], "all") == 0) {
         int failures = check_codec();
         failures += check_ble();
@@ -185,9 +234,11 @@ static int selftest_command(int argc, char **argv)
         failures += check_link();
         failures += check_audio();
         failures += check_wake();
+        failures += check_light();
+        failures += check_gemini();
         return failures;
     }
-    printf("usage: selftest codec | wifi | ble | link | audio | wake | all\n");
+    printf("usage: selftest codec | wifi | ble | link | audio | wake | light | gemini | all\n");
     return 1;
 }
 
@@ -195,7 +246,7 @@ esp_err_t app_selftest_register(void)
 {
     const esp_console_cmd_t command = {
         .command = "selftest",
-        .help = "Self tests, one `check <name>: PASS|FAIL|INFO` line each: codec | wifi | ble | link | audio | wake | all",
+        .help = "Self tests, one `check <name>: PASS|FAIL|INFO` line each: codec | wifi | ble | link | audio | wake | light | gemini | all",
         .hint = NULL,
         .func = selftest_command,
     };
