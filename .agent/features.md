@@ -33,3 +33,6 @@ Status: planned | in-progress | done | blocked. Link issues by id from issue.md.
 | Center: LED + sound feedback (wake, goodbye, error, ready) | Center | written, unverified | ISS-005 | feedback_service, hal_led (WS2812 on GPIO60); `selftest light` |
 | Center: Wi-Fi config link + `gemini` command | Center | written, unverified | ISS-005, ISS-008 | config_link_service TCP 47610 / UDP 47602 |
 | PC app: Gemini config (hub tool `gemini`) | Tools | in-progress | ISS-003, ISS-008 | key, Refresh models (REST models.list filtered by bidiGenerateContent), mic gain 0-42 dB (6 dB steps), volume, test conversation; checked headless against a fake board only |
+| Center: BLE only when needed (no network or BOOT hold), Wi-Fi + wake word off during BLE, BLE off right after the send | Center | written, unverified | ISS-013 | connectivity_service; `ble on|off`; steady blue LED = BLE mode |
+| Center: spoken greeting on wake word and goodbye (also after silence) | Center | written, unverified | ISS-013 | text prompts via realtimeInput.text in gemini_live_service |
+| Center: command table read from the connected device only (erased on disconnect) | Center | written, unverified | - | home_link_service; Gemini instruction built from the Node help |

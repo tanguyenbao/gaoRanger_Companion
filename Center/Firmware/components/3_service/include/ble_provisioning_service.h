@@ -13,10 +13,16 @@
 
 #define BLE_PROVISIONING_DEVICE_NAME "GaoRanger-S31"
 
-/* Starts BLE and begins advertising. Needs config_service_init and wifi_service_start first. */
+typedef void (*ble_provisioning_credentials_callback_t)(void);
+
+/* Starts BLE and begins advertising; can be called again after ble_provisioning_service_stop. BLE is only on while
+ * connectivity_service wants it (see there). Needs config_service_init and wifi_service_start first. */
 esp_err_t ble_provisioning_service_start(void);
 
-hal_ble_state_t ble_provisioning_service_get_state(void);
+/* Shuts BLE down completely (frees the radio and the RAM). Not from a GATT callback. */
+esp_err_t ble_provisioning_service_stop(void);
 
-/* Silences BLE while a Gemini session streams audio (true) and brings advertising back afterwards (false). */
-esp_err_t ble_provisioning_service_set_paused(bool paused);
+/* Called (from the NimBLE host task: keep it short) when the app sent SSID + password and the connect command. */
+void ble_provisioning_service_set_credentials_callback(ble_provisioning_credentials_callback_t callback);
+
+hal_ble_state_t ble_provisioning_service_get_state(void);

@@ -22,6 +22,10 @@ esp_err_t hal_wifi_connect(const char *ssid, const char *password);
 
 esp_err_t hal_wifi_disconnect(void);
 
+/* false = disconnects and stops the Wi-Fi driver (the radio is free for BLE, RAM stays allocated by esp_wifi_init);
+ * true = starts it again, HAL_WIFI_EVENT_STARTED follows. */
+esp_err_t hal_wifi_set_enabled(bool enabled);
+
 /* true = modem sleep (the default after hal_wifi_init, low power, packets arrive on beacon boundaries);
  * false = radio always on (lower latency and steadier delivery, for audio streaming). Station mode only. */
 esp_err_t hal_wifi_set_power_save(bool enabled);

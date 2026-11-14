@@ -45,3 +45,10 @@
 - Gemini Live protocol read through agy (1 job, Gemini 3.8 Flash Medium), then spot-checked against ai.google.dev; agy's model names were stale/odd and were not used.
 - Boot hang in ESP-SR flash_model_info while creating the wake-word engine (ISS-011); wake engine now starts last in app_main so console/gemini/config link come up first.
 - Choppy voice (ISS-012): Wi-Fi power save off + BLE paused during a Gemini session (hal_wifi_set_power_save, hal_ble_set_paused, state PAUSED), session stats in `gemini status` (and in the hub tool). Pre-buffer not done.
+
+## 2026-11-14 (connectivity modes, greetings, codebook from the device)
+- User asks: BLE only when there is no network or BOOT is held; Wi-Fi + wake word off while BLE is on; BLE off right after the app sends Wi-Fi, then Wi-Fi + wake word back; spoken greeting/goodbye; no command table built into the Center, Gemini sees only what the connected device lists.
+- Written (NOT built, NOT run; ISS-013): hal_button, hal_ble_stop (pause removed), hal_wifi_set_enabled, wifi_service enable/failed/saved-network, ble_provisioning_service stop + credentials callback, connectivity_service (task, BOOT hold, auto switch, 3 min BLE timeout), assistant_service_set_listening_enabled, feedback BLE_ON/BLE_OFF (steady blue LED in BLE mode), console `ble on|off`.
+- Gemini: greeting prompt at session start, spoken goodbye after 30 s silence (prompt, then closes after the goodbye), system instruction says the list comes from the connected device.
+- home_link_service: codebook is wiped at every link drop and re-read from the Node's help on every HELLO (the old hash cache shortcut was removed). The only built-in command text left is the parser test string in `selftest`.
+- Tools: s31 BLE client treats the BLE link dropping after the connect command as "sent".

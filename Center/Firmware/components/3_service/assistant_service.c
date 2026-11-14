@@ -8,6 +8,7 @@
 #include "feedback_service.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "gemini_live_service.h"
 #include "wakeword_service.h"
@@ -36,7 +37,9 @@ typedef enum {
 static const char *TAG = "assistant";
 
 static QueueHandle_t event_queue;
+static SemaphoreHandle_t wake_mutex;          /* wake-word engine start/stop, so a mode switch never overlaps a restart */
 static volatile assistant_state_t state = STATE_LISTENING;
+static volatile bool listening_enabled;       /* false in BLE mode: the engine stays off and sessions are refused */
 
 static void post_event(assistant_event_t event)
 {
@@ -63,7 +66,14 @@ static void on_session_ended(const char *reason, bool is_error, void *context)
 static void start_wake_word_again(void)
 {
     for (int attempt = 1; attempt <= RESTART_ATTEMPTS; attempt++) {
-        if (wakeword_service_start() == ESP_OK) {
+        xSemaphoreTake(wake_mutex, portMAX_DELAY);
+        if (!listening_enabled) {
+            xSemaphoreGive(wake_mutex);
+            return;   /* BLE mode started meanwhile: the engine must stay off */
+        }
+        const esp_err_t result = wakeword_service_start();
+        xSemaphoreGive(wake_mutex);
+        if (result == ESP_OK) {
             return;
         }
         ESP_LOGE(TAG, "wake-word engine did not start again (attempt %d of %d)", attempt, RESTART_ATTEMPTS);
@@ -77,7 +87,9 @@ static void begin_session(void)
 {
     state = STATE_STARTING;
     feedback_service_play(FEEDBACK_WAKE);
+    xSemaphoreTake(wake_mutex, portMAX_DELAY);
     wakeword_service_stop();
+    xSemaphoreGive(wake_mutex);
     const esp_err_t result = gemini_live_service_start_session();
     if (result != ESP_OK) {
         ESP_LOGE(TAG, "session did not start: %s", esp_err_to_name(result));
@@ -110,7 +122,7 @@ static void assistant_task(void *parameter)
         switch (event) {
         case EVENT_WAKE_WORD:
         case EVENT_REQUEST_SESSION:
-            if (state == STATE_LISTENING) {
+            if (state == STATE_LISTENING && listening_enabled) {
                 begin_session();
             }
             break;
@@ -127,7 +139,8 @@ static void assistant_task(void *parameter)
 esp_err_t assistant_service_start(void)
 {
     event_queue = xQueueCreate(EVENT_QUEUE_LENGTH, sizeof(assistant_event_t));
-    if (event_queue == NULL) {
+    wake_mutex = xSemaphoreCreateMutex();
+    if (event_queue == NULL || wake_mutex == NULL) {
         return ESP_ERR_NO_MEM;
     }
     if (audio_service_is_running()) {
@@ -142,9 +155,33 @@ esp_err_t assistant_service_start(void)
     return ESP_OK;
 }
 
+esp_err_t assistant_service_set_listening_enabled(bool enabled)
+{
+    if (enabled) {
+        listening_enabled = true;
+        xSemaphoreTake(wake_mutex, portMAX_DELAY);
+        const esp_err_t result = state == STATE_LISTENING ? wakeword_service_start() : ESP_OK;   /* otherwise finish_session restarts it */
+        xSemaphoreGive(wake_mutex);
+        return result;
+    }
+    if (state != STATE_LISTENING) {
+        return ESP_ERR_INVALID_STATE;   /* a conversation is running: do not cut it */
+    }
+    listening_enabled = false;
+    xSemaphoreTake(wake_mutex, portMAX_DELAY);
+    const esp_err_t result = wakeword_service_stop();
+    xSemaphoreGive(wake_mutex);
+    return result;
+}
+
+bool assistant_service_is_listening_enabled(void)
+{
+    return listening_enabled;
+}
+
 esp_err_t assistant_service_request_session(void)
 {
-    if (state != STATE_LISTENING) {
+    if (state != STATE_LISTENING || !listening_enabled) {
         return ESP_ERR_INVALID_STATE;
     }
     post_event(EVENT_REQUEST_SESSION);

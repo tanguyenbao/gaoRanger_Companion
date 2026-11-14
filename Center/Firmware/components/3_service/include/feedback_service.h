@@ -12,6 +12,8 @@ typedef enum {
     FEEDBACK_WAKE,        /* wake word heard: red, orange, green, blue flashes with four rising notes, LED stays blue-green */
     FEEDBACK_GOODBYE,     /* Gemini session over: pink, violet, blue flashes with three falling notes, LED off */
     FEEDBACK_ERROR,       /* something failed: three red blinks with low notes, LED off */
+    FEEDBACK_BLE_ON,      /* BLE mode is on (no network): two rising notes, LED stays steady blue until BLE mode ends */
+    FEEDBACK_BLE_OFF,     /* BLE mode ended, Wi-Fi and wake word come back: two falling notes, LED off */
 } feedback_pattern_t;
 
 /* Initialises the LED and starts the pattern task. Needs audio_service_start for the sound (the light works without). */

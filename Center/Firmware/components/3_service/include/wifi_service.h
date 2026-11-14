@@ -18,6 +18,16 @@ esp_err_t wifi_service_connect(const char *ssid, const char *password);
 /* Forgets the saved network and disconnects. */
 esp_err_t wifi_service_forget(void);
 
+/* false = disconnects and stops the radio (BLE mode); the saved credentials stay and are used again on true. */
+esp_err_t wifi_service_set_enabled(bool enabled);
+bool wifi_service_is_enabled(void);
+
+/* true when credentials are known (saved in NVS or sent by BLE/console), connected or not. */
+bool wifi_service_has_saved_network(void);
+
+/* true when the radio is on, credentials exist and every retry has failed. */
+bool wifi_service_has_failed(void);
+
 bool wifi_service_is_connected(void);
 
 /* Copies the status text into buffer (always terminated). */

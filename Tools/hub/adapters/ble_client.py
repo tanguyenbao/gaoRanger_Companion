@@ -47,12 +47,17 @@ def write_wifi_and_connect(address: str, ssid: str, password: str, wait_seconds:
             await client.write_gatt_char(COMMAND_UUID, COMMAND_CONNECT, response=True)
             deadline = time.monotonic() + wait_seconds
             last = ""
-            while time.monotonic() < deadline:
-                last = bytes(await client.read_gatt_char(STATUS_UUID)).decode("utf-8", errors="replace")
-                on_status(last)
-                if status_is_final(last):
-                    return last
-                await asyncio.sleep(1.0)
+            try:
+                while time.monotonic() < deadline:
+                    last = bytes(await client.read_gatt_char(STATUS_UUID)).decode("utf-8", errors="replace")
+                    on_status(last)
+                    if status_is_final(last):
+                        return last
+                    await asyncio.sleep(1.0)
+            except Exception:
+                # The Center switches BLE off right after the connect command (BLE and Wi-Fi do not run together),
+                # so a dropped link here is the expected end, not a failure.
+                return "sent: Center tắt BLE để vào Wi-Fi, đèn xanh dương tắt là xong"
             return last or "không đọc được trạng thái"
 
     return asyncio.run(provision())

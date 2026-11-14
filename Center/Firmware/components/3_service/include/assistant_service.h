@@ -15,6 +15,12 @@
 /* Applies the saved microphone gain and volume, hooks the wake word and the session end, starts the task. */
 esp_err_t assistant_service_start(void);
 
+/* true: the wake-word engine runs while listening (the normal state). false (BLE mode): the engine is stopped and its RAM
+ * freed, sessions are refused. Returns ESP_ERR_INVALID_STATE when asked to disable during a conversation. Not from the
+ * assistant task. Initial value is false: main enables it once the connectivity mode is known. */
+esp_err_t assistant_service_set_listening_enabled(bool enabled);
+bool assistant_service_is_listening_enabled(void);
+
 /* Same as hearing the wake word (for tests). ESP_ERR_INVALID_STATE unless listening. */
 esp_err_t assistant_service_request_session(void);
 

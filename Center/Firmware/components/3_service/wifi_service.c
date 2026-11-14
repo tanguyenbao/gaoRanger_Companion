@@ -23,6 +23,7 @@ static const char *TAG = "wifi_service";
 static SemaphoreHandle_t state_mutex;
 static wifi_state_t state = WIFI_STATE_IDLE;
 static bool radio_started;
+static bool radio_enabled = true;     /* false while BLE owns the radio */
 static bool connect_requested;
 static int retry_count;
 static char requested_ssid[CONFIG_SSID_MAX_LENGTH + 1];
@@ -47,6 +48,9 @@ static void on_hal_event(hal_wifi_event_t event, const char *detail)
     xSemaphoreTake(state_mutex, portMAX_DELAY);
     switch (event) {
     case HAL_WIFI_EVENT_STARTED:
+        if (!radio_enabled) {
+            break;   /* a late start event after the radio was switched off again */
+        }
         radio_started = true;
         if (connect_requested) {
             begin_connect_locked();
@@ -60,7 +64,7 @@ static void on_hal_event(hal_wifi_event_t event, const char *detail)
         break;
     case HAL_WIFI_EVENT_DISCONNECTED:
         ip_text[0] = '\0';
-        if (!connect_requested) {
+        if (!connect_requested || !radio_enabled) {
             state = WIFI_STATE_IDLE;
         } else if (retry_count < MAX_RETRIES) {
             retry_count++;
@@ -125,6 +129,50 @@ esp_err_t wifi_service_forget(void)
     xSemaphoreGive(state_mutex);
     hal_wifi_disconnect();
     return result;
+}
+
+esp_err_t wifi_service_set_enabled(bool enabled)
+{
+    xSemaphoreTake(state_mutex, portMAX_DELAY);
+    if (enabled == radio_enabled) {
+        xSemaphoreGive(state_mutex);
+        return ESP_OK;
+    }
+    radio_enabled = enabled;
+    state = WIFI_STATE_IDLE;
+    ip_text[0] = '\0';
+    retry_count = 0;
+    if (!enabled) {
+        radio_started = false;   /* a connect request now only records the credentials, STARTED connects later */
+    }
+    xSemaphoreGive(state_mutex);
+    const esp_err_t result = hal_wifi_set_enabled(enabled);
+    ESP_LOGI(TAG, "Wi-Fi radio %s", enabled ? "on" : "off");
+    return result;
+}
+
+bool wifi_service_is_enabled(void)
+{
+    xSemaphoreTake(state_mutex, portMAX_DELAY);
+    const bool enabled = radio_enabled;
+    xSemaphoreGive(state_mutex);
+    return enabled;
+}
+
+bool wifi_service_has_saved_network(void)
+{
+    xSemaphoreTake(state_mutex, portMAX_DELAY);
+    const bool saved = connect_requested;
+    xSemaphoreGive(state_mutex);
+    return saved;
+}
+
+bool wifi_service_has_failed(void)
+{
+    xSemaphoreTake(state_mutex, portMAX_DELAY);
+    const bool failed = radio_enabled && state == WIFI_STATE_FAILED;
+    xSemaphoreGive(state_mutex);
+    return failed;
 }
 
 bool wifi_service_is_connected(void)

@@ -60,6 +60,18 @@ static const feedback_step_t error_steps[] = {
     { 255,   0,   0,  220, 250 },
 };
 
+static const feedback_step_t ble_on_steps[] = {
+    { 0,   0, 255,  988, 120 },
+    { 0,   0,   0,    0,  50 },
+    { 0,   0, 255, 1319, 160 },
+};
+
+static const feedback_step_t ble_off_steps[] = {
+    { 0,   0, 255, 1319, 120 },
+    { 0,   0,   0,    0,  50 },
+    { 0,   0, 120,  988, 160 },
+};
+
 #define SEQUENCE(steps_array, red, green, blue) \
     { steps_array, sizeof(steps_array) / sizeof(steps_array[0]), red, green, blue }
 
@@ -68,6 +80,8 @@ static const feedback_sequence_t sequences[] = {
     [FEEDBACK_WAKE]    = SEQUENCE(wake_steps,    0, 60, 90),    /* stays on while the session listens */
     [FEEDBACK_GOODBYE] = SEQUENCE(goodbye_steps, 0, 0, 0),
     [FEEDBACK_ERROR]   = SEQUENCE(error_steps,   0, 0, 0),
+    [FEEDBACK_BLE_ON]  = SEQUENCE(ble_on_steps,  0, 0, 255),    /* steady blue = BLE mode, the board is not on the network */
+    [FEEDBACK_BLE_OFF] = SEQUENCE(ble_off_steps, 0, 0, 0),
 };
 
 static QueueHandle_t pattern_queue;

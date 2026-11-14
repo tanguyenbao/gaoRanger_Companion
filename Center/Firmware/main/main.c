@@ -10,8 +10,8 @@
 #include "app_wake.h"
 #include "app_wifi.h"
 #include "audio_service.h"
-#include "ble_provisioning_service.h"
 #include "config_service.h"
+#include "connectivity_service.h"
 #include "esp_log.h"
 #include "home_link_service.h"
 #include "assistant_service.h"
@@ -35,12 +35,13 @@ void app_main(void)
 
     report_if_failed("config_service_init", config_service_init());
     report_if_failed("wifi_service_start", wifi_service_start());
-    report_if_failed("ble_provisioning_service_start", ble_provisioning_service_start());
     report_if_failed("home_link_service_start", home_link_service_start());
 
     report_if_failed("audio_service_start", audio_service_start());
     report_if_failed("feedback_service_start", feedback_service_start());
     report_if_failed("assistant_service_start", assistant_service_start());
+    /* BLE is off unless needed: this decides (saved Wi-Fi -> network, none -> BLE mode) and starts the BOOT-button watch. */
+    report_if_failed("connectivity_service_start", connectivity_service_start());
 
     report_if_failed("app_wifi_register", app_wifi_register());
     report_if_failed("app_ble_register", app_ble_register());
@@ -51,11 +52,17 @@ void app_main(void)
     report_if_failed("app_selftest_register", app_selftest_register());
     report_if_failed("app_heartbeat_start", app_heartbeat_start());
     report_if_failed("app_console_start", app_console_start());
-    feedback_service_play(FEEDBACK_READY);
+    if (connectivity_service_get_mode() == CONNECTIVITY_MODE_NETWORK) {
+        feedback_service_play(FEEDBACK_READY);   /* in BLE mode the steady blue LED already says what state the board is in */
+    }
 
     /* Last on purpose: creating the wake-word engine is heavy (it unpacks the model) and, if it ever hangs, the console,
      * the `gemini` commands and the configuration link are already up and the log says where it stopped. */
-    ESP_LOGI(TAG, "starting the wake-word engine, this can take a while");
-    report_if_failed("wakeword_service_start", wakeword_service_start());
-    ESP_LOGI(TAG, "wake-word engine started");
+    if (connectivity_service_get_mode() == CONNECTIVITY_MODE_NETWORK) {
+        ESP_LOGI(TAG, "starting the wake-word engine, this can take a while");
+        report_if_failed("wakeword_service_start", assistant_service_set_listening_enabled(true));
+        ESP_LOGI(TAG, "wake-word engine started");
+    } else {
+        ESP_LOGI(TAG, "BLE mode: the wake-word engine stays off until the network is back");
+    }
 }

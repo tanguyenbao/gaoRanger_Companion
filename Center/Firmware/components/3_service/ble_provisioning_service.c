@@ -29,6 +29,7 @@ typedef enum {
 #define COMMAND_CONNECT 0x01
 #define COMMAND_FORGET  0x02
 
+static ble_provisioning_credentials_callback_t credentials_callback;
 static char written_ssid[CONFIG_SSID_MAX_LENGTH + 1];
 static char written_password[CONFIG_PASSWORD_MAX_LENGTH + 1];
 
@@ -61,6 +62,9 @@ static int handle_command(struct ble_gatt_access_ctxt *context)
             return BLE_ATT_ERR_UNLIKELY;
         }
         ESP_LOGI(TAG, "Wi-Fi '%s' received over BLE, connecting", written_ssid);   /* password is never logged */
+        if (credentials_callback != NULL) {
+            credentials_callback();   /* only posts: this runs in the NimBLE host task, which cannot stop itself */
+        }
         return 0;
     }
     if (command == COMMAND_FORGET) {
@@ -124,12 +128,19 @@ esp_err_t ble_provisioning_service_start(void)
     return hal_ble_start(BLE_PROVISIONING_DEVICE_NAME, gatt_services, &service_uuid);
 }
 
+esp_err_t ble_provisioning_service_stop(void)
+{
+    written_ssid[0] = '\0';
+    written_password[0] = '\0';
+    return hal_ble_stop();
+}
+
+void ble_provisioning_service_set_credentials_callback(ble_provisioning_credentials_callback_t callback)
+{
+    credentials_callback = callback;
+}
+
 hal_ble_state_t ble_provisioning_service_get_state(void)
 {
     return hal_ble_get_state();
-}
-
-esp_err_t ble_provisioning_service_set_paused(bool paused)
-{
-    return hal_ble_set_paused(paused);
 }

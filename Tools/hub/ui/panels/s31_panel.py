@@ -159,6 +159,8 @@ class S31Panel(ToolPanel):
         self._status_label.setText(f"Kết quả: {status}")
         if status.startswith("connected"):
             self._log.info(f"Center đã vào Wi-Fi: {status}")
+        elif status.startswith("sent"):
+            self._log.info(f"Đã gửi Wi-Fi cho Center: {status}")
         else:
             self._log.warn(f"Center chưa vào được Wi-Fi: {status}")
 

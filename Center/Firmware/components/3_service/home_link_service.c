@@ -38,9 +38,8 @@ static uint16_t server_port;
 
 static char help_text[HOME_LINK_HELP_MAX + 1];
 static size_t help_length;
-static codebook_t codebook;
-static uint16_t cached_help_hash;
-static bool help_cached;
+static codebook_t codebook;           /* filled from the Node's help at every connection, empty otherwise: nothing built in */
+static bool help_cached;              /* true only between a finished help fetch and the end of that connection */
 static uint16_t announced_help_hash;
 
 static int active_socket = -1;
@@ -108,7 +107,6 @@ static void finish_help_fetch(void)
     }
     const int parse_result = codebook_parse(&codebook, help_text);
     if (parse_result == CODEBOOK_OK) {
-        cached_help_hash = announced_help_hash;
         help_cached = true;
         link_state = HOME_LINK_STATE_READY;
         ESP_LOGI(TAG, "node ID%02X ready, %u commands in the codebook", HOME_LINK_NODE_ID, codebook.command_count);
@@ -135,20 +133,25 @@ static void handle_hello(const frame_t *frame)
     memcpy(&acknowledge[1], &nonce, sizeof(nonce));
     send_frame(WIRE_FLAG_RESPONSE, acknowledge, sizeof(acknowledge), false);
 
+    /* The codebook is always read from the device that just said hello; the announced hash is only a check. */
     xSemaphoreTake(state_mutex, portMAX_DELAY);
-    const bool help_is_current = help_cached && cached_help_hash == announced_help_hash;
-    if (help_is_current) {
-        link_state = HOME_LINK_STATE_READY;
-    } else {
-        help_length = 0;
-        link_state = HOME_LINK_STATE_FETCH_HELP;
-    }
+    help_cached = false;
+    memset(&codebook, 0, sizeof(codebook));
+    help_length = 0;
+    link_state = HOME_LINK_STATE_FETCH_HELP;
     xSemaphoreGive(state_mutex);
-    if (help_is_current) {
-        ESP_LOGI(TAG, "cached help still valid, link ready");
-    } else {
-        request_help(0);
-    }
+    request_help(0);
+}
+
+/* The command table lives only as long as the connection that delivered it. */
+static void forget_codebook(void)
+{
+    xSemaphoreTake(state_mutex, portMAX_DELAY);
+    help_cached = false;
+    help_length = 0;
+    help_text[0] = '\0';
+    memset(&codebook, 0, sizeof(codebook));
+    xSemaphoreGive(state_mutex);
 }
 
 static void handle_help_data(const frame_t *frame)
@@ -286,6 +289,7 @@ static void home_link_task(void *parameter)
         }
         active_socket = socket_fd;
         run_session(socket_fd);
+        forget_codebook();
         xSemaphoreTake(transmit_mutex, portMAX_DELAY);
         active_socket = -1;
         xSemaphoreGive(transmit_mutex);

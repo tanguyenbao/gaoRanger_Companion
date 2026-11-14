@@ -1,4 +1,9 @@
 ble - Wi-Fi provisioning over BLE (custom GATT)
-  ble status     off | advertising | connected, and the advertised name (GaoRanger-S31)
+  ble status     off | advertising | connected, the advertised name (GaoRanger-S31) and the mode (network | ble)
+  ble on         BLE mode: Wi-Fi radio and wake word go off, BLE advertises, LED steady blue (same as holding BOOT ~1.5 s)
+  ble off        back to the network: BLE off, Wi-Fi and wake word on (needs a saved Wi-Fi; same as holding BOOT again)
+BLE is off in normal use. It switches on by itself when there is no network (no saved Wi-Fi, or every retry failed).
+It switches off at once after the app sends SSID + password, or after 3 minutes without a send (if a Wi-Fi is saved).
+A running Gemini conversation is never cut: BLE mode is refused until it ends.
 Use the PC hub tool `s31`: scan, pick GaoRanger-S31, send SSID + password, read the status.
 The password is not encrypted on the air yet (issue ISS-002).

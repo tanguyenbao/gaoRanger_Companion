@@ -15,7 +15,8 @@ static uint8_t own_address_type;
 static char advertised_name[32];
 static const ble_uuid128_t *advertised_service_uuid;
 static volatile hal_ble_state_t current_state = HAL_BLE_STATE_OFF;
-static volatile bool paused;
+static bool host_running;
+static volatile bool stopping;        /* set while hal_ble_stop runs: no re-advertising after the disconnect event */
 static uint16_t connection_handle = BLE_HS_CONN_HANDLE_NONE;
 
 static void start_advertising(void);
@@ -49,8 +50,7 @@ static int on_gap_event(struct ble_gap_event *event, void *argument)
 
 static void start_advertising(void)
 {
-    if (paused) {
-        current_state = HAL_BLE_STATE_PAUSED;
+    if (stopping) {
         return;
     }
     struct ble_hs_adv_fields advertising_fields;
@@ -112,6 +112,9 @@ static void host_task(void *parameter)
 esp_err_t hal_ble_start(const char *device_name, const struct ble_gatt_svc_def *gatt_services,
                         const ble_uuid128_t *service_uuid)
 {
+    if (host_running) {
+        return ESP_OK;
+    }
     strlcpy(advertised_name, device_name, sizeof(advertised_name));
     advertised_service_uuid = service_uuid;
 
@@ -128,38 +131,44 @@ esp_err_t hal_ble_start(const char *device_name, const struct ble_gatt_svc_def *
     }
     if (status != 0) {
         ESP_LOGE(TAG, "GATT table rejected: %d", status);
+        nimble_port_deinit();
         return ESP_FAIL;
     }
     ble_svc_gap_device_name_set(device_name);
-    nimble_port_freertos_init(host_task);
+    current_state = HAL_BLE_STATE_OFF;
+    connection_handle = BLE_HS_CONN_HANDLE_NONE;
+    host_running = true;
+    nimble_port_freertos_init(host_task);   /* on_host_sync() then starts advertising */
+    return ESP_OK;
+}
+
+esp_err_t hal_ble_stop(void)
+{
+    if (!host_running) {
+        return ESP_OK;
+    }
+    /* Never call this from the NimBLE host task (a GATT callback): nimble_port_stop() waits for that task to end. */
+    stopping = true;
+    ble_gap_adv_stop();
+    if (connection_handle != BLE_HS_CONN_HANDLE_NONE) {
+        ble_gap_terminate(connection_handle, BLE_ERR_REM_USER_CONN_TERM);
+    }
+    const int status = nimble_port_stop();
+    if (status != 0) {
+        ESP_LOGE(TAG, "nimble_port_stop failed: %d", status);
+        stopping = false;
+        return ESP_FAIL;
+    }
+    nimble_port_deinit();
+    host_running = false;
+    stopping = false;
+    connection_handle = BLE_HS_CONN_HANDLE_NONE;
+    current_state = HAL_BLE_STATE_OFF;
+    ESP_LOGI(TAG, "stopped, controller and host released");
     return ESP_OK;
 }
 
 hal_ble_state_t hal_ble_get_state(void)
 {
     return current_state;
-}
-
-esp_err_t hal_ble_set_paused(bool should_pause)
-{
-    if (should_pause == paused) {
-        return ESP_OK;
-    }
-    paused = should_pause;
-    if (should_pause) {
-        if (current_state == HAL_BLE_STATE_ADVERTISING) {
-            ble_gap_adv_stop();
-        } else if (current_state == HAL_BLE_STATE_CONNECTED && connection_handle != BLE_HS_CONN_HANDLE_NONE) {
-            ble_gap_terminate(connection_handle, BLE_ERR_REM_USER_CONN_TERM);   /* the disconnect event keeps it silent */
-        }
-        current_state = HAL_BLE_STATE_PAUSED;
-        ESP_LOGI(TAG, "paused (radio left to Wi-Fi)");
-        return ESP_OK;
-    }
-    ESP_LOGI(TAG, "resumed");
-    if (current_state == HAL_BLE_STATE_PAUSED) {
-        current_state = HAL_BLE_STATE_OFF;
-        start_advertising();
-    }
-    return ESP_OK;
 }

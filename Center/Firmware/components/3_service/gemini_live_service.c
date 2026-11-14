@@ -6,7 +6,6 @@
 #include <string.h>
 
 #include "audio_service.h"
-#include "ble_provisioning_service.h"
 #include "cJSON.h"
 #include "config_service.h"
 #include "esp_crt_bundle.h"
@@ -375,12 +374,20 @@ static bool send_json(cJSON *root)
     return sent;
 }
 
+/* Spoken greeting and goodbye. They are prompts, not recordings: Kira says them in her own words and the user's language. */
+#define GREETING_PROMPT \
+    "The user just woke you by saying 'Hey Kira'. Greet them with one very short friendly sentence, then wait for the request."
+#define IDLE_PROMPT \
+    "The user has been silent for a while. Say a very short goodbye and tell them to say 'Hey Kira' when they need you, then call end_session."
+
 static const char *const SYSTEM_INSTRUCTION =
     "You are Kira, the voice assistant of a smart home, speaking through a small speaker. "
     "Answer in the language the user speaks (usually Vietnamese), in short spoken sentences, no lists or markdown. "
+    "When a conversation starts you are greeted with a note that the user woke you: greet them back briefly. "
     "To control the house call node_command with exactly one command from the list below, then tell the user the result. "
+    "The list was just read from the connected device itself; it is the only thing you can control, never invent a command. "
     "When the user says goodbye, thanks you and leaves, or asks you to stop, say a very short goodbye and call end_session. "
-    "Smart-home commands, one per line (a group A/B/C means choose one word):\n";
+    "Commands of the connected device, one per line (a group A/B/C means choose one word):\n";
 
 static cJSON *make_function(const char *name, const char *description, bool with_command)
 {
@@ -393,7 +400,7 @@ static cJSON *make_function(const char *name, const char *description, bool with
         cJSON *properties = cJSON_AddObjectToObject(parameters, "properties");
         cJSON *command = cJSON_AddObjectToObject(properties, "command");
         cJSON_AddStringToObject(command, "type", "STRING");
-        cJSON_AddStringToObject(command, "description", "One command exactly as in the smart-home list, for example LIGHT BEDROOM ON");
+        cJSON_AddStringToObject(command, "description", "One command exactly as written in the list of the connected device");
         cJSON *required = cJSON_AddArrayToObject(parameters, "required");
         cJSON_AddItemToArray(required, cJSON_CreateString("command"));
     }
@@ -404,7 +411,7 @@ static bool send_setup(const char *model)
 {
     char help[HOME_LINK_HELP_MAX + 1];
     if (!home_link_service_copy_help(help, sizeof(help))) {
-        strlcpy(help, "(the smart home is not connected yet: say so if the user asks to control it)", sizeof(help));
+        strlcpy(help, "(no device is connected right now, so there are no commands: say so if the user asks to control the house)", sizeof(help));
     }
     const size_t instruction_bytes = strlen(SYSTEM_INSTRUCTION) + strlen(help) + 1;
     char *instruction = malloc(instruction_bytes);
@@ -432,6 +439,15 @@ static bool send_setup(const char *model)
     cJSON_AddItemToArray(declarations, make_function("end_session",
         "End this voice session. Call it after the user says goodbye or wants to stop.", false));
     cJSON_AddItemToArray(tools, tool);
+    return send_json(root);
+}
+
+/* A text turn typed on the user's behalf (the Live API accepts text next to the audio stream). */
+static bool send_prompt_text(const char *text)
+{
+    cJSON *root = cJSON_CreateObject();
+    cJSON *input = cJSON_AddObjectToObject(root, "realtimeInput");
+    cJSON_AddStringToObject(input, "text", text);
     return send_json(root);
 }
 
@@ -633,6 +649,10 @@ static const char *run_session(const char *model, const char *key, bool *is_erro
     static uint8_t mic_chunk[MIC_SEND_BYTES];
     size_t mic_fill = 0;
     int64_t closing_since = 0;
+    int64_t idle_goodbye_at = 0;
+    if (!send_prompt_text(GREETING_PROMPT)) {   /* the wake word was heard: answer it out loud */
+        return "could not send the greeting";
+    }
     for (;;) {
         if (flag_stop_requested) {
             *is_error = false;
@@ -653,9 +673,17 @@ static const char *run_session(const char *model, const char *key, bool *is_erro
                 *is_error = false;
                 return "the model said goodbye";
             }
+        } else if (idle_goodbye_at != 0) {
+            if (now_ms() - idle_goodbye_at > CLOSING_TIMEOUT_MS && !speaker_is_busy()) {
+                *is_error = false;
+                return "idle timeout";
+            }
         } else if (now_ms() - last_activity_ms > SESSION_IDLE_TIMEOUT_MS) {
-            *is_error = false;
-            return "idle timeout";
+            /* Nobody spoke for a while: let Kira say goodbye out loud before the session closes. */
+            idle_goodbye_at = now_ms();
+            if (!send_prompt_text(IDLE_PROMPT)) {
+                return "could not send audio";
+            }
         }
 
         tool_job_t job;
@@ -684,7 +712,6 @@ static void session_task(void *parameter)
     const char *reason = "out of memory";
     /* Audio streaming wants steady delivery: no Wi-Fi modem sleep and no BLE sharing the radio, until the session ends. */
     wifi_service_set_power_save(false);
-    ble_provisioning_service_set_paused(true);
     session_start_ms = now_ms();
     if (key != NULL && model != NULL) {
         config_service_load_gemini_key(key);
@@ -696,7 +723,6 @@ static void session_task(void *parameter)
     free(model);
     release_resources();
     wifi_service_set_power_save(true);
-    ble_provisioning_service_set_paused(false);
     stats.session_ms = (uint32_t)(now_ms() - session_start_ms);
     char stats_text[256];
     gemini_live_service_get_stats_text(stats_text, sizeof(stats_text));

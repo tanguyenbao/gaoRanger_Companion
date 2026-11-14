@@ -7,6 +7,7 @@
 #include "ble_provisioning_service.h"
 #include "config_service.h"
 #include "codebook.h"
+#include "connectivity_service.h"
 #include "esp_console.h"
 #include "feedback_service.h"
 #include "freertos/FreeRTOS.h"
@@ -100,6 +101,10 @@ static int check_wifi(void)
         printf("check wifi: PASS %s\n", status);
         return 0;
     }
+    if (connectivity_service_get_mode() == CONNECTIVITY_MODE_BLE) {
+        printf("check wifi: INFO off on purpose (BLE mode)\n");
+        return 0;
+    }
     printf("check wifi: FAIL %s\n", status);
     return 1;
 }
@@ -107,12 +112,13 @@ static int check_wifi(void)
 static int check_ble(void)
 {
     const hal_ble_state_t state = ble_provisioning_service_get_state();
-    if (state == HAL_BLE_STATE_PAUSED) {
-        printf("check ble: INFO paused on purpose while a Gemini session runs\n");
-        return 0;
-    }
+    const bool ble_mode = connectivity_service_get_mode() == CONNECTIVITY_MODE_BLE;
     if (state == HAL_BLE_STATE_OFF) {
-        printf("check ble: FAIL not advertising\n");
+        if (!ble_mode) {
+            printf("check ble: INFO off on purpose (network mode); hold BOOT or `ble on` to switch it on\n");
+            return 0;
+        }
+        printf("check ble: FAIL BLE mode but not advertising\n");
         return 1;
     }
     printf("check ble: PASS %s as '%s'\n", state == HAL_BLE_STATE_CONNECTED ? "connected" : "advertising",
