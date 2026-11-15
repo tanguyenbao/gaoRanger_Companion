@@ -1,0 +1,19 @@
+ROBOT - tay robot 6 khớp mô phỏng, là một Node (ID02) giống nhà thông minh, tổng đài là ESP32-S31
+Một Node giả đứng sau tay robot 3D chơi cờ vua hoặc cờ tướng trên bàn. Kéo chuột để xoay, cuộn để thu phóng, nhấp vào quân rồi nhấp ô sáng để đi. Không cần API key: Gemini nằm ở Center, không nằm trong app.
+Nối với S31 như nhà thông minh: PC mở server TCP (cổng 47600) hoặc UART; S31 tìm PC qua UDP, nhận HELLO rồi đọc help của robot (bảng mã lệnh bên dưới) và điều khiển. Nhà thông minh và robot dùng chung cổng nên chỉ chạy một Node một lúc.
+Lệnh gõ ở ô nhật ký: robot ports | robot start [wifi|<cổng COM>] | robot stop | robot cmd <lệnh> | robot state
+Bảng mã lệnh của Node (mỗi dòng một lệnh, id = số thứ tự dòng, chỉ được thêm vào cuối):
+  JOINT BASE/SHOULDER/ELBOW/FOREARM/WRIST/TOOL <degrees   quay một khớp tới góc tuyệt đối (trong giới hạn khớp), ví dụ JOINT BASE 45
+  GRIPPER OPEN/CLOSE                                       mở / đóng kẹp
+  HOME                                                     về tư thế home
+  GAME CHESS/XIANGQI                                       đổi bàn cờ (ván mới)
+  SIDE WHITE/BLACK/BOTH/NONE                               bên engine chơi (WHITE = bên đỏ khi cờ tướng)
+  MOVE <squares...                                         nước của người, viết bằng toạ độ ô: e2e4 (cờ vua) hoặc h2e2 (cờ tướng: cột a-i từ trái sang, hàng 0-9, bên đỏ ở hàng 0; pháo đầu = h2e2). Engine đáp lại nếu nó chơi bên kia
+  ROBOTMOVE                                                cho engine đi một nước ngay
+  NEWGAME                                                  ván mới, tay về home
+  STATE                                                    trả 3 byte: 0 rảnh/1 tay đang chạy/2 engine đang nghĩ; bên tới lượt (0 trắng-đỏ, 1 đen); 1 nếu ván đã kết thúc
+Lệnh chạy xong ngay ("ok") và tay robot chuyển động sau đó; hỏi STATE để biết khi nào xong. Lệnh sai (nước đi không hợp lệ, góc ngoài giới hạn, tay đang bận) trả "node error".
+Node tự báo cho Center (frame EVENT 0x11, chữ utf-8): mỗi nước đánh tay (nhấp chuột hoặc gõ ô "Nước của bạn") và mỗi nước engine đi đều được gửi đi; Kira nói ra thành tiếng (engine đi thì Kira nói như chính mình đi). Nước do lệnh MOVE gửi tới thì không báo lại, chỉ báo nước đáp của engine. Báo chỉ nghe được khi đang có phiên Gemini (sau "Hey Kira").
+Giới hạn khớp (độ): BASE ±170, SHOULDER ±100, ELBOW ±155, FOREARM ±170, WRIST ±125, TOOL ±180. Home: 0, 40, 70, 0, 70, 0.
+Luật cờ vua đầy đủ (python-chess); cờ tướng đầy đủ (tướng đối mặt, chân ngựa, mắt tượng, pháo ngòi), engine tìm 3 nước. Ván kết thúc khi bên tới lượt hết nước đi.
+Ô "Lệnh thử" chạy lệnh ngay trên robot, không cần board. Mã nguồn lấy từ dự án RobotArm (https://github.com/tanguyenbao/robotArm, nhánh simulator).

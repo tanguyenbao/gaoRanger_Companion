@@ -192,6 +192,25 @@ static void handle_command_reply(const frame_t *frame)
     xSemaphoreGive(reply_semaphore);
 }
 
+static home_link_event_callback_t event_callback;
+
+void home_link_service_set_event_callback(home_link_event_callback_t callback)
+{
+    event_callback = callback;
+}
+
+static void handle_event(const frame_t *frame)
+{
+    char text[FRAME_MAX_PAYLOAD];
+    const size_t length = frame->payload_length - 1;
+    memcpy(text, &frame->payload[1], length);
+    text[length] = '\0';
+    ESP_LOGI(TAG, "node event: %s", text);
+    if (event_callback != NULL && length > 0) {
+        event_callback(text);
+    }
+}
+
 static void handle_frame(const frame_t *frame)
 {
     if (frame->node_id != HOME_LINK_NODE_ID || frame->payload_length == 0) {
@@ -202,6 +221,7 @@ static void handle_frame(const frame_t *frame)
     case WIRE_KIND_HELLO: handle_hello(frame); break;
     case WIRE_KIND_HELP_DATA: handle_help_data(frame); break;
     case WIRE_KIND_COMMAND: handle_command_reply(frame); break;
+    case WIRE_KIND_EVENT: handle_event(frame); break;
     default: break;   /* PING replies only refresh last_receive_ms */
     }
 }

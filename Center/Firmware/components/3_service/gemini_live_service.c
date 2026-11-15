@@ -45,6 +45,8 @@
 #define CLOSING_TIMEOUT_MS        6000     /* after end_session: wait this long for the goodbye to finish */
 #define SPEAKER_TAIL_MS           350      /* microphone stays muted this long after the speaker stopped */
 #define TOOL_QUEUE_LENGTH         4
+#define NOTE_QUEUE_LENGTH         4
+#define NOTE_MAX_CHARS            252
 #define NODE_COMMAND_TIMEOUT_MS   2500
 
 #define LIVE_URI_FORMAT \
@@ -107,6 +109,7 @@ static esp_websocket_client_handle_t client;
 static StreamBufferHandle_t playback_stream;
 static StreamBufferHandle_t mic_stream;
 static QueueHandle_t tool_queue;
+static QueueHandle_t note_queue;   /* events of the device, created once and never deleted: other tasks may post at any time */
 static SemaphoreHandle_t playback_task_done;
 static char *message_buffer;
 static size_t message_length;
@@ -377,17 +380,21 @@ static bool send_json(cJSON *root)
 /* Spoken greeting and goodbye. They are prompts, not recordings: Kira says them in her own words and the user's language. */
 #define GREETING_PROMPT \
     "The user just woke you by saying 'Hey Kira'. Greet them with one very short friendly sentence, then wait for the request."
+#define DEVICE_EVENT_PREFIX "[DEVICE EVENT] "
 #define IDLE_PROMPT \
     "The user has been silent for a while. Say a very short goodbye and tell them to say 'Hey Kira' when they need you, then call end_session."
 
 static const char *const SYSTEM_INSTRUCTION =
-    "You are Kira, the voice assistant of a smart home, speaking through a small speaker. "
+    "You are Kira, a voice assistant that controls the device connected to you (a smart home, a robot arm, ...), speaking through a small speaker. "
     "Answer in the language the user speaks (usually Vietnamese), in short spoken sentences, no lists or markdown. "
     "When a conversation starts you are greeted with a note that the user woke you: greet them back briefly. "
-    "To control the house call node_command with exactly one command from the list below, then tell the user the result. "
+    "To control the connected device call node_command with exactly one command from the list below, then tell the user the result. "
     "The list was just read from the connected device itself; it is the only thing you can control, never invent a command. "
+    "A message that starts with [DEVICE EVENT] is a report from the connected device, not something the user said, and it needs no node_command. "
+    "Say it out loud in one short sentence. When the device played a move by itself (the robot engine), say it as your own move: you are the one playing, e.g. \"Mình đi pháo 8 bình 5 nhé\". "
+    "When it says the person moved a piece by hand, acknowledge that move briefly and, if the report says it is your turn, the answer follows in the next report. "
     "When the user says goodbye, thanks you and leaves, or asks you to stop, say a very short goodbye and call end_session. "
-    "Commands of the connected device, one per line (a group A/B/C means choose one word):\n";
+    "Commands of the connected device, one per line (a group A/B/C means choose one word; a word starting with < is a value you fill in, for example a number or a chess move):\n";
 
 static cJSON *make_function(const char *name, const char *description, bool with_command)
 {
@@ -411,7 +418,7 @@ static bool send_setup(const char *model)
 {
     char help[HOME_LINK_HELP_MAX + 1];
     if (!home_link_service_copy_help(help, sizeof(help))) {
-        strlcpy(help, "(no device is connected right now, so there are no commands: say so if the user asks to control the house)", sizeof(help));
+        strlcpy(help, "(no device is connected right now, so there are no commands: say so if the user asks to control something)", sizeof(help));
     }
     const size_t instruction_bytes = strlen(SYSTEM_INSTRUCTION) + strlen(help) + 1;
     char *instruction = malloc(instruction_bytes);
@@ -435,7 +442,7 @@ static bool send_setup(const char *model)
     cJSON *tools = cJSON_AddArrayToObject(setup, "tools");
     cJSON *tool = cJSON_CreateObject();
     cJSON *declarations = cJSON_AddArrayToObject(tool, "functionDeclarations");
-    cJSON_AddItemToArray(declarations, make_function("node_command", "Send one text command to the smart-home controller.", true));
+    cJSON_AddItemToArray(declarations, make_function("node_command", "Send one text command to the connected device.", true));
     cJSON_AddItemToArray(declarations, make_function("end_session",
         "End this voice session. Call it after the user says goodbye or wants to stop.", false));
     cJSON_AddItemToArray(tools, tool);
@@ -498,13 +505,13 @@ static bool run_tool(const tool_job_t *job)
         } else {
             const esp_err_t status = home_link_service_send_command(HOME_LINK_NODE_ID, job->command, reply, NODE_COMMAND_TIMEOUT_MS);
             if (status == ESP_ERR_INVALID_STATE) {
-                strlcpy(result, "error: the smart home is not connected", sizeof(result));
+                strlcpy(result, "error: no device is connected", sizeof(result));
             } else if (status == ESP_ERR_INVALID_ARG) {
-                strlcpy(result, "error: that command is not in the smart-home list", sizeof(result));
+                strlcpy(result, "error: that command is not in the device list", sizeof(result));
             } else if (status != ESP_OK) {
-                strlcpy(result, "error: the smart home did not answer", sizeof(result));
+                strlcpy(result, "error: the device did not answer", sizeof(result));
             } else if (reply->is_error) {
-                strlcpy(result, "error: the smart home refused the command", sizeof(result));
+                strlcpy(result, "error: the device refused the command", sizeof(result));
             } else if (reply->data_length == 2) {
                 const int16_t value = (int16_t)(((uint16_t)reply->data[0] << 8) | reply->data[1]);
                 snprintf(result, sizeof(result), "ok, value %d (tenths of a unit for temperature)", value);
@@ -576,11 +583,17 @@ static bool allocate_resources(void)
     playback_stream = xStreamBufferCreateWithCaps(PLAYBACK_STREAM_BYTES, 1, MALLOC_CAP_SPIRAM);
     mic_stream = xStreamBufferCreate(MIC_STREAM_BYTES, 1);
     tool_queue = xQueueCreate(TOOL_QUEUE_LENGTH, sizeof(tool_job_t));
+    if (note_queue == NULL) {
+        note_queue = xQueueCreate(NOTE_QUEUE_LENGTH, NOTE_MAX_CHARS + 1);
+    }
+    if (note_queue != NULL) {
+        xQueueReset(note_queue);
+    }
     if (playback_task_done == NULL) {
         playback_task_done = xSemaphoreCreateBinary();
     }
     return message_buffer != NULL && decode_buffer != NULL && resampled_buffer != NULL && playback_stream != NULL &&
-           mic_stream != NULL && tool_queue != NULL && playback_task_done != NULL;
+           mic_stream != NULL && tool_queue != NULL && note_queue != NULL && playback_task_done != NULL;
 }
 
 static bool wait_for_flag(volatile bool *flag, uint32_t timeout_ms)
@@ -693,6 +706,14 @@ static const char *run_session(const char *model, const char *key, bool *is_erro
             }
         }
 
+        char note[NOTE_MAX_CHARS + 1];
+        while (!flag_closing && xQueueReceive(note_queue, note, 0) == pdTRUE) {
+            if (!send_prompt_text(note)) {
+                return "could not send a device event";
+            }
+            last_activity_ms = now_ms();   /* the device just did something: not an idle conversation */
+        }
+
         mic_fill += xStreamBufferReceive(mic_stream, mic_chunk + mic_fill, MIC_SEND_BYTES - mic_fill, pdMS_TO_TICKS(20));
         if (mic_fill == MIC_SEND_BYTES) {
             mic_fill = 0;
@@ -770,4 +791,14 @@ esp_err_t gemini_live_service_start_session(void)
         return ESP_ERR_NO_MEM;
     }
     return ESP_OK;
+}
+
+bool gemini_live_service_notify_device_event(const char *text)
+{
+    if (state != SESSION_ACTIVE || flag_closing || note_queue == NULL || text == NULL) {
+        return false;
+    }
+    char note[NOTE_MAX_CHARS + 1];
+    snprintf(note, sizeof(note), "%s%s", DEVICE_EVENT_PREFIX, text);
+    return xQueueSend(note_queue, note, 0) == pdTRUE;
 }

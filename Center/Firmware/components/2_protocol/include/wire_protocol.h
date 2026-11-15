@@ -9,6 +9,7 @@
 #define WIRE_KIND_HELP_REQUEST   0x04   /* Center -> Node: {kind, offset(2, BE)} */
 #define WIRE_KIND_HELP_DATA      0x05   /* Node -> Center: {kind, more(1), chunk...} */
 #define WIRE_KIND_COMMAND        0x10   /* Center -> Node: {kind, command id, args...}; reply: {kind, command id, data...} */
+#define WIRE_KIND_EVENT          0x11   /* Node -> Center: {kind, utf-8 text}; the Node reports something that happened on its own */
 
 #define WIRE_FLAG_RESPONSE       0x01
 #define WIRE_FLAG_ERROR          0x02

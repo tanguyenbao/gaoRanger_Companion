@@ -34,6 +34,11 @@ typedef struct {
     char message[48];                    /* why a call failed, empty otherwise */
 } home_link_reply_t;
 
+/* The Node can report events by itself (WIRE_KIND_EVENT: a person moved a chess piece by hand, the robot engine played a
+ * move). The callback runs in the link task with a NUL-terminated utf-8 text and must return quickly. */
+typedef void (*home_link_event_callback_t)(const char *text);
+void home_link_service_set_event_callback(home_link_event_callback_t callback);
+
 /* Starts the link task. Needs wifi_service_start first. */
 esp_err_t home_link_service_start(void);
 

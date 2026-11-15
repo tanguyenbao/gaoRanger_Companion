@@ -8,6 +8,7 @@ from pathlib import Path
 from ui.panels.base import ToolCommand, ToolContext, ToolPanel
 from ui.panels.gemini_panel import GEMINI_COMMANDS, GeminiPanel
 from ui.panels.home_panel import HOME_COMMANDS, HomePanel
+from ui.panels.robot_panel import ROBOT_COMMANDS, RobotPanel
 from ui.panels.s31_panel import S31_COMMANDS, S31Panel
 
 APP_ROOT = Path(__file__).resolve().parents[1]          # Tools/hub
@@ -46,3 +47,12 @@ TOOLS: list[ToolEntry] = [
         commands=HOME_COMMANDS,
     ),
 ]
+TOOLS.append(
+    ToolEntry(
+        tool_id="robot",
+        title="Tay robot chơi cờ (mô phỏng)",
+        create_panel=RobotPanel,
+        help_files=(APP_ROOT / "features" / "chess_arm" / "help.txt",),
+        commands=ROBOT_COMMANDS,
+    )
+)

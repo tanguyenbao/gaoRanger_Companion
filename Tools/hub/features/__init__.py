@@ -25,10 +25,17 @@ from features.home_sim.feature import (
     open_wifi_link,
     run_fake_node,
 )
+from features.chess_arm.chess_arm_controller import CHESS_ARM_GAME_TYPES, CHESS_ARM_ROBOT_SIDES, ChessArmController
+from features.chess_arm.robot_node import RobotNode, apply_robot_text_command
 from features.shell_command.feature import run_shell_command
 from features.tool_help.feature import read_help_text
 
 __all__ = [
+    "CHESS_ARM_GAME_TYPES",
+    "CHESS_ARM_ROBOT_SIDES",
+    "ChessArmController",
+    "RobotNode",
+    "apply_robot_text_command",
     "clear_api_key",
     "fetch_live_models",
     "find_center_addresses",

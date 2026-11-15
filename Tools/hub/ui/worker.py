@@ -59,17 +59,25 @@ class FakeNodeWorker(QThread):
     state_changed = Signal(dict)
     node_failed = Signal(str)
 
-    def __init__(self, open_link, link_name: str, node_id: int, home) -> None:
+    def __init__(self, open_link, link_name: str, node_id: int, home, help_text: str | None = None,
+                 events=None) -> None:
         super().__init__()
         self._open_link = open_link
         self._link_name = link_name
         self._node_id = node_id
         self._home = home
+        self._help_text = help_text
+        self._events = events
         self.control = StreamControl()
 
     def run(self) -> None:
         try:
             run_fake_node(self._open_link, self._link_name, self._node_id, self._home,
-                          self.event_text.emit, self.state_changed.emit, self.control)
+                          self.event_text.emit, self.state_changed.emit, self.control, *self._help_args())
         except Exception as error:
             self.node_failed.emit(f"Node giả dừng vì lỗi: {error}")
+
+    def _help_args(self) -> tuple:
+        if self._help_text is None:
+            return ()
+        return (self._help_text, self._events)

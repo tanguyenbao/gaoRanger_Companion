@@ -21,6 +21,7 @@ KIND_PING = 0x03
 KIND_HELP_REQUEST = 0x04
 KIND_HELP_DATA = 0x05
 KIND_COMMAND = 0x10
+KIND_EVENT = 0x11          # Node -> Center: {kind, utf-8 text}, something the Node did or saw by itself
 
 
 @dataclass(frozen=True)

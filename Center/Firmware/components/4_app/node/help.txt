@@ -1,4 +1,4 @@
-node - link to the Node (simulated smart home on the PC, Node ID02)
+node - link to the Node (a simulated device on the PC: smart home or robot arm, Node ID02)
   node status                  link state, server address, number of commands in the codebook
   node help                    the Node's help text (the codebook: line index = command id)
   ID02 <command> [arguments]   send a text command; it is encoded to a hex frame with the codebook

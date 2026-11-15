@@ -26,6 +26,10 @@ void gemini_live_service_stop_session(void);
 
 bool gemini_live_service_is_active(void);
 
+/* A report from the device (see home_link_service_set_event_callback): said out loud as a short sentence. Copied into a queue
+ * of 4; returns false (dropped) when no session is active or the queue is full. Safe to call from any task. */
+bool gemini_live_service_notify_device_event(const char *text);
+
 /* "idle", "connecting", "active", "closing" plus the last end reason, for `gemini status`. */
 void gemini_live_service_get_status_text(char *buffer, size_t buffer_size);
 

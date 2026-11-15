@@ -11,6 +11,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "gemini_live_service.h"
+#include "home_link_service.h"
 #include "wakeword_service.h"
 
 #define ASSISTANT_TASK_STACK      4096
@@ -49,6 +50,12 @@ static void post_event(assistant_event_t event)
 }
 
 /* Called from the wake-word detect task: only posts, the engine cannot stop itself from here. */
+/* A report from the Node (a move was played): Kira says it when a conversation is running, otherwise it is dropped. */
+static void on_device_event(const char *text)
+{
+    gemini_live_service_notify_device_event(text);
+}
+
 static void on_wake_word(void *context)
 {
     (void)context;
@@ -149,6 +156,7 @@ esp_err_t assistant_service_start(void)
     }
     wakeword_service_set_callback(on_wake_word, NULL);
     gemini_live_service_set_ended_callback(on_session_ended, NULL);
+    home_link_service_set_event_callback(on_device_event);
     if (xTaskCreate(assistant_task, "assistant", ASSISTANT_TASK_STACK, NULL, ASSISTANT_TASK_PRIORITY, NULL) != pdPASS) {
         return ESP_ERR_NO_MEM;
     }

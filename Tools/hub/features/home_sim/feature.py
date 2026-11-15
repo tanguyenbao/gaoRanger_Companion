@@ -1,6 +1,7 @@
 """Smart-home simulator: a fake Node on the S31's serial port, plus a local test-command box."""
 from __future__ import annotations
 
+import queue
 import time
 from collections.abc import Callable
 from typing import Protocol
@@ -12,6 +13,7 @@ from core.frame_codec import (
     FLAG_ERROR,
     FLAG_RESPONSE,
     KIND_COMMAND,
+    KIND_EVENT,
     KIND_HELLO,
     KIND_HELLO_ACK,
     KIND_HELP_DATA,
@@ -28,6 +30,7 @@ from core.wifi_link_protocol import TCP_PORT
 
 HELLO_INTERVAL_SECONDS = 2.0
 HELP_CHUNK_BYTES = 120
+EVENT_MAX_BYTES = 200
 PROTOCOL_VERSION = 1
 FIRMWARE_VERSION = 1
 
@@ -71,10 +74,11 @@ def apply_text_command(home: HomeModel, text: str) -> str:
     return result
 
 
-def run_fake_node(open_link: Callable[[], NodeLink], link_name: str, node_id: int, home: HomeModel,
-                  on_event: Callable[[str], None], on_state: Callable[[dict], None], control: StreamControl) -> None:
-    commands = parse_help(HOME_HELP)
-    help_bytes = HOME_HELP.encode("utf-8")
+def run_fake_node(open_link: Callable[[], NodeLink], link_name: str, node_id: int, home,
+                  on_event: Callable[[str], None], on_state: Callable[[dict], None], control: StreamControl,
+                  help_text: str = HOME_HELP, events: queue.Queue | None = None) -> None:
+    commands = parse_help(help_text)
+    help_bytes = help_text.encode("utf-8")
     help_hash = crc16_ccitt_false(help_bytes)
     link = open_link()
     decoder = FrameDecoder()
@@ -96,6 +100,13 @@ def run_fake_node(open_link: Callable[[], NodeLink], link_name: str, node_id: in
                 sequence = (sequence + 1) & 0xFF
                 last_hello = time.monotonic()
                 on_event("Gửi HELLO, chờ Center")
+            if events is not None:
+                while not events.empty():   # texts the Node reports by itself; before the handshake there is nobody to tell
+                    text = events.get_nowait()
+                    if acked:
+                        payload = bytes([KIND_EVENT]) + text.encode("utf-8")[:EVENT_MAX_BYTES]
+                        link.write(encode_frame(Frame(node_id, 0, sequence, payload)))
+                        sequence = (sequence + 1) & 0xFF
             for frame in decoder.feed(link.read_available()):
                 if frame.node_id != node_id or not frame.payload:
                     continue
@@ -111,7 +122,7 @@ def run_fake_node(open_link: Callable[[], NodeLink], link_name: str, node_id: in
         on_event("Node giả đã dừng")
 
 
-def _handle_frame(frame: Frame, commands: list[CodebookCommand], help_bytes: bytes, home: HomeModel,
+def _handle_frame(frame: Frame, commands: list[CodebookCommand], help_bytes: bytes, home,
                   on_event: Callable[[str], None]) -> Frame | None:
     kind = frame.payload[0]
     if kind == KIND_PING:
