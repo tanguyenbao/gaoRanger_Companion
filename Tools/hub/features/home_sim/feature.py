@@ -8,7 +8,7 @@ from typing import Protocol
 
 from adapters.serial_link import SerialLink, available_ports
 from adapters.tcp_link import TcpServerLink, local_addresses
-from core.codebook import CodebookCommand, decode_payload, encode_text_command, parse_help
+from core.codebook import CodebookCommand, decode_payload, encode_text_command, parse_help, split_batch_text, state_word
 from core.frame_codec import (
     FLAG_ERROR,
     FLAG_RESPONSE,
@@ -63,7 +63,22 @@ def open_serial_link(port_name: str, baud_rate: int) -> NodeLink:
 
 
 def apply_text_command(home: HomeModel, text: str) -> str:
-    """Runs a typed command through the real codebook path (text -> bytes -> decode -> execute)."""
+    """Runs typed commands through the real codebook path (text -> bytes -> decode -> execute).
+
+    Several commands may be typed at once, separated by `;` (or newlines): `LIGHT LIVING ON; FAN LIVING ON; LIGHT BEDROOM`.
+    Returns one log line per command."""
+    results = []
+    for single_text in split_batch_text(text):
+        try:
+            results.append(_apply_one_text_command(home, single_text))
+        except (ValueError, KeyError) as error:
+            results.append(f"{single_text.upper()} -> lỗi: {error}")
+    if not results:
+        raise ValueError("Lệnh rỗng")
+    return "\n".join(results)
+
+
+def _apply_one_text_command(home: HomeModel, text: str) -> str:
     commands = parse_help(HOME_HELP)
     payload = encode_text_command(commands, text)
     command, arguments = decode_payload(commands, payload)
@@ -71,6 +86,8 @@ def apply_text_command(home: HomeModel, text: str) -> str:
     result = f"{text.upper()} -> {payload.hex(' ')}"
     if command.name == "TEMP":
         result += f" = {int.from_bytes(reply, 'big', signed=True) / 10:.1f} °C"
+    elif len(reply) == 1:
+        result += f" = {state_word(command.name, reply[0])}"
     return result
 
 

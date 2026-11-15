@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 ROBOT_HELP = (
-    "JOINT BASE/SHOULDER/ELBOW/FOREARM/WRIST/TOOL <degrees\n"
+    "JOINT BASE/SHOULDER/ELBOW/FOREARM/WRIST/TOOL <degrees_absolute_limits_BASE_170_SHOULDER_100_ELBOW_155_FOREARM_170_WRIST_125_TOOL_180_either_side_of_0_home_0_40_70_0_70_0_movements_are_queued\n"
     "GRIPPER OPEN/CLOSE\n"
     "HOME\n"
     "GAME CHESS/XIANGQI\n"

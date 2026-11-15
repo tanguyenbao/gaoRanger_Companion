@@ -17,7 +17,9 @@ static void print_reply(const home_link_reply_t *reply)
         for (size_t index = 0; index < reply->data_length; index++) {
             printf("%02X%s", reply->data[index], index + 1 < reply->data_length ? " " : "");
         }
-        if (reply->data_length == 2) {   /* sensor values are int16 big-endian */
+        if (reply->data_length == 1) {   /* a state: 1 = on / locked / open */
+            printf(" (state %u)", reply->data[0]);
+        } else if (reply->data_length == 2) {   /* sensor values are int16 big-endian */
             printf(" (int16 %d)", (int16_t)(((uint16_t)reply->data[0] << 8) | reply->data[1]));
         }
     }
@@ -56,17 +58,24 @@ static int node_id_command(int argc, char **argv)
         printf("usage: %s <command> [arguments]   (see `node help`)\n", argv[0]);
         return 1;
     }
-    char line[96] = "";
+    char line[200] = "";
     for (int position = 1; position < argc; position++) {
         strlcat(line, argv[position], sizeof(line));
         if (position + 1 < argc) {
             strlcat(line, " ", sizeof(line));
         }
     }
+    if (strchr(line, ';') != NULL) {   /* several commands: LIGHT LIVING ON ; FAN LIVING ON */
+        char summary[512];
+        const esp_err_t status = home_link_service_run_batch((uint8_t)node_id, line, summary, sizeof(summary), COMMAND_TIMEOUT_MS);
+        printf("%s", summary);
+        return status == ESP_OK ? 0 : 1;
+    }
     home_link_reply_t reply;
     const esp_err_t result = home_link_service_send_command((uint8_t)node_id, line, &reply, COMMAND_TIMEOUT_MS);
     if (result != ESP_OK) {
-        printf("%s: %s\n", argv[0], reply.message[0] ? reply.message : esp_err_to_name(result));
+        printf("%s: %s
+", argv[0], reply.message[0] ? reply.message : esp_err_to_name(result));
         return 1;
     }
     print_reply(&reply);
@@ -89,7 +98,7 @@ esp_err_t app_node_register(void)
     for (int index = 0; index < LAST_NODE_ID; index++) {
         const esp_console_cmd_t id_command = {
             .command = names[index],
-            .help = "Send a text command to that Node, e.g. ID02 LIGHT BEDROOM ON",
+            .help = "Send text command(s) to that Node, e.g. ID02 LIGHT BEDROOM ON ; FAN LIVING ON",
             .hint = NULL,
             .func = node_id_command,
         };

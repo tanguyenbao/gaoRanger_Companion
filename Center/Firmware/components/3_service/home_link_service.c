@@ -1,6 +1,7 @@
 #include "home_link_service.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "codebook.h"
@@ -408,4 +409,97 @@ esp_err_t home_link_service_send_command(uint8_t node_id, const char *text, home
     pending_reply = NULL;
     xSemaphoreGive(command_mutex);
     return result;
+}
+
+void home_link_service_describe_result(esp_err_t status, const home_link_reply_t *reply, char *buffer, size_t buffer_size)
+{
+    if (status == ESP_ERR_INVALID_STATE) {
+        strlcpy(buffer, "error: no device is connected", buffer_size);
+    } else if (status == ESP_ERR_INVALID_ARG) {
+        snprintf(buffer, buffer_size, "error: %s", reply->message[0] ? reply->message : "not in the device list");
+    } else if (status != ESP_OK) {
+        strlcpy(buffer, "error: the device did not answer", buffer_size);
+    } else if (reply->is_error) {
+        strlcpy(buffer, "error: the device refused the command", buffer_size);
+    } else if (reply->data_length == 1) {
+        snprintf(buffer, buffer_size, "ok, value %u", reply->data[0]);
+    } else if (reply->data_length == 2) {
+        snprintf(buffer, buffer_size, "ok, value %d", (int16_t)(((uint16_t)reply->data[0] << 8) | reply->data[1]));
+    } else {
+        strlcpy(buffer, "ok", buffer_size);
+    }
+}
+
+/* Runs one trimmed command line and appends "<line> -> <result>\n" to the summary. Returns the send status. */
+static esp_err_t run_batch_line(uint8_t node_id, const char *line, home_link_reply_t *reply, uint32_t timeout_ms,
+                                char *summary, size_t summary_size)
+{
+    const esp_err_t status = home_link_service_send_command(node_id, line, reply, timeout_ms);
+    char result[64];
+    home_link_service_describe_result(status, reply, result, sizeof(result));
+    const size_t used = strlen(summary);
+    if (used + 1 < summary_size) {
+        snprintf(&summary[used], summary_size - used, "%s -> %s\n", line, result);
+    }
+    return status;
+}
+
+esp_err_t home_link_service_run_batch(uint8_t node_id, const char *text, char *summary, size_t summary_size,
+                                      uint32_t timeout_ms)
+{
+    summary[0] = '\0';
+    home_link_reply_t *reply = calloc(1, sizeof(*reply));
+    const size_t text_bytes = strlen(text) + 1;
+    char *lines = malloc(text_bytes);
+    if (reply == NULL || lines == NULL) {
+        free(reply);
+        free(lines);
+        strlcpy(summary, "error: out of memory", summary_size);
+        return ESP_ERR_NO_MEM;
+    }
+    memcpy(lines, text, text_bytes);
+
+    esp_err_t worst = ESP_OK;
+    size_t executed = 0;
+    char *cursor = lines;
+    while (*cursor != '\0') {
+        char *line_end = cursor + strcspn(cursor, "\n;");
+        const bool last_line = (*line_end == '\0');
+        *line_end = '\0';
+        while (*cursor == ' ' || *cursor == '\t' || *cursor == '\r') {
+            cursor++;
+        }
+        char *trim = cursor + strlen(cursor);
+        while (trim > cursor && (trim[-1] == ' ' || trim[-1] == '\t' || trim[-1] == '\r')) {
+            *--trim = '\0';
+        }
+        if (*cursor != '\0') {
+            if (executed >= HOME_LINK_BATCH_MAX_COMMANDS) {
+                const size_t used = strlen(summary);
+                snprintf(&summary[used], summary_size - used, "error: more than %d commands, the rest was not sent\n",
+                         HOME_LINK_BATCH_MAX_COMMANDS);
+                worst = ESP_ERR_INVALID_SIZE;
+                break;
+            }
+            const esp_err_t status = run_batch_line(node_id, cursor, reply, timeout_ms, summary, summary_size);
+            executed++;
+            if (status != ESP_OK && worst == ESP_OK) {
+                worst = status;
+            }
+            if (status == ESP_ERR_INVALID_STATE || status == ESP_ERR_TIMEOUT) {
+                break;   /* the link is gone: the next lines would fail the same way */
+            }
+        }
+        if (last_line) {
+            break;
+        }
+        cursor = line_end + 1;
+    }
+    if (executed == 0 && summary[0] == '\0') {
+        strlcpy(summary, "error: empty command", summary_size);
+        worst = ESP_ERR_INVALID_ARG;
+    }
+    free(reply);
+    free(lines);
+    return worst;
 }

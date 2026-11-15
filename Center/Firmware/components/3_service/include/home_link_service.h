@@ -16,7 +16,8 @@
  * The same hex frames will later run over a UART or USB CDC transport. */
 
 #define HOME_LINK_NODE_ID        0x02
-#define HOME_LINK_HELP_MAX       512
+#define HOME_LINK_HELP_MAX       768
+#define HOME_LINK_BATCH_MAX_COMMANDS 16
 
 typedef enum {
     HOME_LINK_STATE_WAIT_WIFI,
@@ -56,3 +57,14 @@ bool home_link_service_copy_help(char *buffer, size_t buffer_size);
  * the text is not in the Node's help, ESP_ERR_TIMEOUT = no reply. reply->message explains failures. */
 esp_err_t home_link_service_send_command(uint8_t node_id, const char *text, home_link_reply_t *reply,
                                          uint32_t timeout_ms);
+
+/* One short English line for a command result (what the AI and the console are told): "ok", "ok, value 1", "error: ...".
+ * One-byte values are states (1 = on / locked / open, 0 = off / unlocked / closed); two-byte values are int16 numbers. */
+void home_link_service_describe_result(esp_err_t status, const home_link_reply_t *reply, char *buffer, size_t buffer_size);
+
+/* Runs several text commands in order. Commands are separated by a newline or ';' (at most HOME_LINK_BATCH_MAX_COMMANDS).
+ * Every command is sent on its own as a normal frame, so the wire protocol is unchanged and any Node works. A failing command
+ * does not stop the others, except when the link is gone. `summary` gets one line per command: "<command> -> <result>".
+ * Returns ESP_OK when every command was sent and answered ok at the link level (a Node `error` reply is in the summary). */
+esp_err_t home_link_service_run_batch(uint8_t node_id, const char *text, char *summary, size_t summary_size,
+                                      uint32_t timeout_ms);

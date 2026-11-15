@@ -43,6 +43,7 @@ _XIANGQI_PICK_HEIGHT_MM = XIANGQI_DISC_HEIGHT_MM / 2
 _GLYPH_CELLS = 18
 _JOINT_SPEED_DEG_S = 60.0       # single-joint moves from Node commands
 _GRIPPER_SECONDS = 0.4
+POSE_QUEUE_LIMIT = 32            # JOINT / GRIPPER / HOME steps that may wait behind the one being played
 _GRIPPER_CLOSED_MM = 4.0
 
 
@@ -76,6 +77,7 @@ class ChessArmController:
         self._segments: list[MotionSegment] = []
         self._segment_index = 0
         self._segment_time = 0.0
+        self._pose_queue: list[tuple] = []     # JOINT / GRIPPER / HOME commands that arrived while the arm was moving
         self._highlights: dict[int, tuple] = {}
         self._last_move_squares: tuple[int, ...] = ()
         self._selected: int | None = None
@@ -125,6 +127,7 @@ class ChessArmController:
         self.joints = arm_model_home_joints()
         self.gripper_mm = ARM_GRIPPER_OPEN_MM
         self._segments = []
+        self._pose_queue = []
         self._last_move_squares = ()
         self._clear_selection()
         self._auto_blocked = False
@@ -288,23 +291,42 @@ class ChessArmController:
         self.chess_arm_request_robot_move()
 
     def chess_arm_move_joint(self, joint_index: int, degrees: float) -> None:
-        """Turn one joint to an absolute angle (degrees) inside its limits."""
-        self._require_idle()
+        """Turn one joint to an absolute angle (degrees) inside its limits. While the arm is moving the turn is queued."""
         low, high = ARM_JOINT_LIMITS_DEG[joint_index]
         if not low <= degrees <= high:
             raise ValueError(f"{ARM_JOINT_NAMES[joint_index]} must stay between {low:.0f} and {high:.0f} degrees")
-        target = self.joints.copy()
-        target[joint_index] = np.radians(degrees)
-        self._start_pose_motion(target, self.gripper_mm, f"{ARM_JOINT_NAMES[joint_index]} to {degrees:.0f}°")
+        self._run_or_queue_pose(("joint", joint_index, degrees))
 
     def chess_arm_set_gripper(self, open_gripper: bool) -> None:
-        self._require_idle()
-        self._start_pose_motion(self.joints.copy(), ARM_GRIPPER_OPEN_MM if open_gripper else _GRIPPER_CLOSED_MM,
-                                "gripper " + ("opens" if open_gripper else "closes"))
+        self._run_or_queue_pose(("gripper", open_gripper))
 
     def chess_arm_go_home(self) -> None:
-        self._require_idle()
-        self._start_pose_motion(arm_model_home_joints(), self.gripper_mm, "going home")
+        self._run_or_queue_pose(("home",))
+
+    def _run_or_queue_pose(self, pose_step: tuple) -> None:
+        """A batch of commands (`JOINT BASE 40`, `JOINT BASE -40`, ...) arrives faster than the arm moves: the steps wait in a
+        queue and play one after another, so a dance can be sent in one go. The engine thinking still refuses (it is not a pose)."""
+        if self.state == "idle":
+            self._start_pose_step(pose_step)
+        elif self.state == "moving":
+            if len(self._pose_queue) >= POSE_QUEUE_LIMIT:
+                raise ValueError("too many queued movements")
+            self._pose_queue.append(pose_step)
+        else:
+            raise ValueError("the arm is busy")
+
+    def _start_pose_step(self, pose_step: tuple) -> None:
+        if pose_step[0] == "joint":
+            _, joint_index, degrees = pose_step
+            target = self.joints.copy()
+            target[joint_index] = np.radians(degrees)
+            self._start_pose_motion(target, self.gripper_mm, f"{ARM_JOINT_NAMES[joint_index]} to {degrees:.0f}°")
+        elif pose_step[0] == "gripper":
+            open_gripper = pose_step[1]
+            self._start_pose_motion(self.joints.copy(), ARM_GRIPPER_OPEN_MM if open_gripper else _GRIPPER_CLOSED_MM,
+                                    "gripper " + ("opens" if open_gripper else "closes"))
+        else:
+            self._start_pose_motion(arm_model_home_joints(), self.gripper_mm, "going home")
 
     def _require_idle(self) -> None:
         if self.state != "idle":
@@ -462,10 +484,13 @@ class ChessArmController:
         self._status_note = ""
         if self._is_game_over():
             self._log(self._game_over_text())
-            return
-        if self._in_check():
+        elif self._in_check():
             self._log("Check.")
-        self._maybe_auto_play()
+        if self._pose_queue:
+            self._start_pose_step(self._pose_queue.pop(0))   # queued commands first, the engine answers after them
+            return
+        if not self._is_game_over():
+            self._maybe_auto_play()
 
     def _in_check(self) -> bool:
         if self.chess_arm_is_chess():

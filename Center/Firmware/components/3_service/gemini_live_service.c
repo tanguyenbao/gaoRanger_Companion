@@ -48,6 +48,8 @@
 #define NOTE_QUEUE_LENGTH         4
 #define NOTE_MAX_CHARS            252
 #define NODE_COMMAND_TIMEOUT_MS   2500
+#define TOOL_COMMAND_BYTES        512
+#define TOOL_RESULT_BYTES         1024
 
 #define LIVE_URI_FORMAT \
     "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=%s"
@@ -62,7 +64,7 @@ typedef enum {
 typedef struct {
     char id[48];
     char name[24];
-    char command[96];
+    char command[TOOL_COMMAND_BYTES];   /* one command, or several (one per line) */
 } tool_job_t;
 
 static const char *TAG = "gemini_live";
@@ -388,8 +390,15 @@ static const char *const SYSTEM_INSTRUCTION =
     "You are Kira, a voice assistant that controls the device connected to you (a smart home, a robot arm, ...), speaking through a small speaker. "
     "Answer in the language the user speaks (usually Vietnamese), in short spoken sentences, no lists or markdown. "
     "When a conversation starts you are greeted with a note that the user woke you: greet them back briefly. "
-    "To control the connected device call node_command with exactly one command from the list below, then tell the user the result. "
-    "The list was just read from the connected device itself; it is the only thing you can control, never invent a command. "
+    "To control the connected device call node_command, then tell the user the result. "
+    "The list below was just read from the connected device itself; it is the only thing you can control, never invent a command word. "
+    "node_command takes ONE OR MANY commands, one per line (at most 16). Whenever a request needs more than one action, put all the lines in a single call: "
+    "'turn on every light' means one line per room; 'what is on in the house' means one query line per device; "
+    "a movement or show ('dance', 'wave', 'greet me', 'draw a circle') is yours to compose out of the listed commands, so work out a sequence of 6 to 14 lines yourself "
+    "(for a robot arm: swing joints to one side then the other with different angles inside their limits, open and close the gripper, finish with HOME) instead of answering that you cannot. "
+    "The device plays the lines in order and queues movements, so do not wait between lines. "
+    "A line that has fewer words than the set form asks for the device's state: its reply is 'ok, value 1' (1 = on, locked or open) or 'ok, value 0' (0 = off, unlocked or closed); "
+    "TEMP answers in tenths of a degree. Each line of the result is '<command> -> <result>': report failures out loud, and when some lines failed say which. "
     "A message that starts with [DEVICE EVENT] is a report from the connected device, not something the user said, and it needs no node_command. "
     "Say it out loud in one short sentence. When the device played a move by itself (the robot engine), say it as your own move: you are the one playing, e.g. \"Mình đi pháo 8 bình 5 nhé\". "
     "When it says the person moved a piece by hand, acknowledge that move briefly and, if the report says it is your turn, the answer follows in the next report. "
@@ -407,7 +416,7 @@ static cJSON *make_function(const char *name, const char *description, bool with
         cJSON *properties = cJSON_AddObjectToObject(parameters, "properties");
         cJSON *command = cJSON_AddObjectToObject(properties, "command");
         cJSON_AddStringToObject(command, "type", "STRING");
-        cJSON_AddStringToObject(command, "description", "One command exactly as written in the list of the connected device");
+        cJSON_AddStringToObject(command, "description", "One command exactly as written in the list of the connected device, or up to 16 of them separated by newlines");
         cJSON *required = cJSON_AddArrayToObject(parameters, "required");
         cJSON_AddItemToArray(required, cJSON_CreateString("command"));
     }
@@ -442,7 +451,7 @@ static bool send_setup(const char *model)
     cJSON *tools = cJSON_AddArrayToObject(setup, "tools");
     cJSON *tool = cJSON_CreateObject();
     cJSON *declarations = cJSON_AddArrayToObject(tool, "functionDeclarations");
-    cJSON_AddItemToArray(declarations, make_function("node_command", "Send one text command to the connected device.", true));
+    cJSON_AddItemToArray(declarations, make_function("node_command", "Send one or several text commands (one per line) to the connected device.", true));
     cJSON_AddItemToArray(declarations, make_function("end_session",
         "End this voice session. Call it after the user says goodbye or wants to stop.", false));
     cJSON_AddItemToArray(tools, tool);
@@ -489,42 +498,32 @@ static bool send_tool_response(const tool_job_t *job, const char *result)
     return send_json(root);
 }
 
-/* Runs one tool call. node_command talks to the Node; end_session starts the goodbye. */
+/* Runs one tool call. node_command talks to the Node (one command, or several, one per line); end_session starts the goodbye. */
 static bool run_tool(const tool_job_t *job)
 {
-    char result[96];
     if (strcmp(job->name, "end_session") == 0) {
-        strlcpy(result, "ok, session will end after your goodbye", sizeof(result));
         flag_turn_complete = false;
         flag_closing = true;
         state = SESSION_CLOSING;
-    } else if (strcmp(job->name, "node_command") == 0) {
-        home_link_reply_t *reply = calloc(1, sizeof(*reply));
-        if (reply == NULL) {
-            strlcpy(result, "error: out of memory", sizeof(result));
-        } else {
-            const esp_err_t status = home_link_service_send_command(HOME_LINK_NODE_ID, job->command, reply, NODE_COMMAND_TIMEOUT_MS);
-            if (status == ESP_ERR_INVALID_STATE) {
-                strlcpy(result, "error: no device is connected", sizeof(result));
-            } else if (status == ESP_ERR_INVALID_ARG) {
-                strlcpy(result, "error: that command is not in the device list", sizeof(result));
-            } else if (status != ESP_OK) {
-                strlcpy(result, "error: the device did not answer", sizeof(result));
-            } else if (reply->is_error) {
-                strlcpy(result, "error: the device refused the command", sizeof(result));
-            } else if (reply->data_length == 2) {
-                const int16_t value = (int16_t)(((uint16_t)reply->data[0] << 8) | reply->data[1]);
-                snprintf(result, sizeof(result), "ok, value %d (tenths of a unit for temperature)", value);
-            } else {
-                strlcpy(result, "ok", sizeof(result));
-            }
-            free(reply);
-        }
-    } else {
-        strlcpy(result, "error: unknown tool", sizeof(result));
+        ESP_LOGI(TAG, "tool end_session");
+        return send_tool_response(job, "ok, session will end after your goodbye");
     }
-    ESP_LOGI(TAG, "tool %s -> %s", job->name, result);
-    return send_tool_response(job, result);
+    if (strcmp(job->name, "node_command") != 0) {
+        return send_tool_response(job, "error: unknown tool");
+    }
+    char *summary = malloc(TOOL_RESULT_BYTES);
+    if (summary == NULL) {
+        return send_tool_response(job, "error: out of memory");
+    }
+    home_link_service_run_batch(HOME_LINK_NODE_ID, job->command, summary, TOOL_RESULT_BYTES, NODE_COMMAND_TIMEOUT_MS);
+    const size_t length = strlen(summary);
+    if (length > 0 && summary[length - 1] == '\n') {
+        summary[length - 1] = '\0';
+    }
+    ESP_LOGI(TAG, "tool node_command ->\n%s", summary);
+    const bool sent = send_tool_response(job, summary);
+    free(summary);
+    return sent;
 }
 
 /* ------------------------------------------------------------------ microphone (capture task) */

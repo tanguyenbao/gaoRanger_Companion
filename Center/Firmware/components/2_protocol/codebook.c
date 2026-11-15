@@ -110,12 +110,25 @@ int codebook_encode_text(const codebook_t *codebook, const char *line, uint8_t *
     char name[CODEBOOK_NAME_LENGTH];
     copy_word(name, sizeof(name), &words[0]);
 
+    /* Several lines may share a name (`LIGHT LIVING ON` sets, `LIGHT LIVING` asks): take the one whose number of arguments fits
+     * the words given (a free-text argument takes any number of words); when none fits, the first with that name reports the error. */
     const codebook_command_t *command = NULL;
     uint8_t command_id = 0;
+    bool command_fits = false;
     for (uint8_t index = 0; index < codebook->command_count; index++) {
-        if (strcasecmp(codebook->commands[index].name, name) == 0) {
-            command = &codebook->commands[index];
+        const codebook_command_t *candidate = &codebook->commands[index];
+        if (strcasecmp(candidate->name, name) != 0) {
+            continue;
+        }
+        const size_t given = word_count - 1;
+        const bool has_free_text = candidate->argument_count > 0 && candidate->arguments[candidate->argument_count - 1].free_text;
+        const bool fits = candidate->argument_count == given || (has_free_text && candidate->argument_count <= given);
+        if (command == NULL || (fits && !command_fits)) {
+            command = candidate;
             command_id = index;
+            command_fits = fits;
+        }
+        if (command_fits) {
             break;
         }
     }

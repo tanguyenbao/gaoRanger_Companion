@@ -3,5 +3,7 @@ Một Node giả đứng sau ngôi nhà 3D (đèn ba phòng, quạt, cửa, rèm
 Nối với S31 qua Wi-Fi (mặc định): PC mở server TCP (cổng 47600); S31 tự tìm PC bằng gói UDP broadcast cổng 47601 ("GAORANGER?" -> "GAORANGER tcp=<cổng>") rồi nối vào, nói chuyện bằng frame hex của dự án. Chế độ UART (USB-C to UART) vẫn còn để dự phòng.
 Center đọc help của Node giả rồi điều khiển. Ô "Lệnh thử" chạy lệnh ngay trên nhà, không cần board.
 Lệnh: home ports | home start [wifi|<cổng COM>] | home stop | home cmd <lệnh> | home state
-Ví dụ lệnh thử: LIGHT BEDROOM ON, FAN ON, DOOR UNLOCK, CURTAIN OPEN, TEMP
+Ví dụ lệnh thử: LIGHT BEDROOM ON, FAN LIVING ON, DOOR UNLOCK, CURTAIN OPEN, TEMP
+Hỏi trạng thái = viết lệnh thiếu ON/OFF: LIGHT LIVING, FAN BEDROOM, DOOR, CURTAIN (trả 1 byte: 1 = bật/khoá/mở, 0 = tắt/mở khoá/đóng). Mỗi phòng có quạt riêng (FAN LIVING/BEDROOM/KITCHEN ON/OFF).
+Nhiều lệnh một lần, ngăn cách bằng ; hoặc xuống dòng (tối đa 16): LIGHT LIVING ON; LIGHT BEDROOM ON; LIGHT KITCHEN ON; FAN LIVING ON. Gemini cũng gửi nhiều dòng trong một lần gọi.
 Mã frame (HELLO/PING/help) và gói tìm PC là bản nháp, chưa chốt trong architecture.md.

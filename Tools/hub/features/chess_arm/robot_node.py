@@ -9,7 +9,7 @@ import queue
 import threading
 from collections.abc import Callable
 
-from core.codebook import decode_payload, encode_text_command, parse_help
+from core.codebook import decode_payload, encode_text_command, parse_help, split_batch_text
 from core.robot_help import JOINT_NAMES, ROBOT_HELP, SIDE_NAMES
 from features.chess_arm.chess_arm_controller import CHESS_ARM_GAME_TYPES, ChessArmController
 
@@ -97,9 +97,20 @@ def _activity(state: str) -> int:
 
 
 def apply_robot_text_command(node: RobotNode, text: str) -> str:
-    """Runs a typed command through the real codebook path on the UI thread (no board needed). Returns what to log."""
+    """Runs typed commands through the real codebook path on the UI thread (no board needed). Returns what to log.
+
+    Several commands may be typed at once, separated by `;` (or newlines), e.g. a dance:
+    `JOINT BASE 40; JOINT BASE -40; JOINT BASE 40; HOME`. Arm movements are queued and played one after another."""
     commands = parse_help(ROBOT_HELP)
-    payload = encode_text_command(commands, text)
-    command, arguments = decode_payload(commands, payload)
-    reply = node.run_here(command.name, arguments)
-    return f"{text.upper()} -> {payload.hex(' ')}" + (f" = {reply.hex(' ')}" if reply else "")
+    results = []
+    for single_text in split_batch_text(text):
+        try:
+            payload = encode_text_command(commands, single_text)
+            command, arguments = decode_payload(commands, payload)
+            reply = node.run_here(command.name, arguments)
+            results.append(f"{single_text.upper()} -> {payload.hex(' ')}" + (f" = {reply.hex(' ')}" if reply else ""))
+        except ValueError as error:
+            results.append(f"{single_text.upper()} -> lỗi: {error}")
+    if not results:
+        raise ValueError("Lệnh rỗng")
+    return "\n".join(results)

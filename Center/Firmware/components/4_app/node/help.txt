@@ -5,6 +5,9 @@ node - link to the Node (a simulated device on the PC: smart home or robot arm, 
 The Center has no command table of its own. At every connection the Node says HELLO, the Center requests the Node's help text,
 parses it into the codebook (RAM only) and uses it for the console and for Gemini. When the link drops the codebook is erased;
 a reconnect (or another Node) reads it again, so the commands always come from the device that is connected now.
-Examples with the simulator's help: ID02 LIGHT BEDROOM ON | ID02 FAN OFF | ID02 DOOR UNLOCK | ID02 TEMP
+Examples with the simulator's help: ID02 LIGHT BEDROOM ON | ID02 FAN LIVING OFF | ID02 DOOR UNLOCK | ID02 TEMP | ID02 LIGHT LIVING (asks: state 1 = on)
+Several commands at once, separated by ';' (at most 16, each sent as its own frame, a failing one does not stop the rest):
+  ID02 LIGHT LIVING ON ; LIGHT BEDROOM ON ; FAN LIVING ON      prints one line per command: `<command> -> ok`
+Gemini's node_command takes the same multi-line form, so one voice request can run many commands (or a made-up dance).
 Reply: `ok`, optional `data=<hex>` (two bytes also shown as int16, TEMP is in tenths of a degree), or `node error`.
 The link needs Wi-Fi and the PC simulator (hub tool `home`) on the same network.
