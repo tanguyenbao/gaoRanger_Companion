@@ -74,8 +74,7 @@ static int node_id_command(int argc, char **argv)
     home_link_reply_t reply;
     const esp_err_t result = home_link_service_send_command((uint8_t)node_id, line, &reply, COMMAND_TIMEOUT_MS);
     if (result != ESP_OK) {
-        printf("%s: %s
-", argv[0], reply.message[0] ? reply.message : esp_err_to_name(result));
+        printf("%s: %s\n", argv[0], reply.message[0] ? reply.message : esp_err_to_name(result));
         return 1;
     }
     print_reply(&reply);
