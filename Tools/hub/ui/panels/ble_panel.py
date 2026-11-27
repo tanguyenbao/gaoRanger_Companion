@@ -1,4 +1,4 @@
-"""Tool 's31': configure the ESP32-S31 Wi-Fi over BLE."""
+"""Tool 'ble': configure the ESP32-S3-AUDIO-Board Wi-Fi over BLE."""
 from __future__ import annotations
 
 from PySide6.QtWidgets import QComboBox, QLabel, QLineEdit, QVBoxLayout
@@ -8,18 +8,18 @@ from ui.panels.base import ToolCommand, ToolContext, ToolPanel
 from ui.widgets import GlassCard, MetalButton
 from ui.worker import CallWorker
 
-S31_COMMANDS = (
+BLE_COMMANDS = (
     ToolCommand("scan", "scan", "quét BLE tìm Center (tên bắt đầu bằng GaoRanger)"),
     ToolCommand("wifi", "wifi <ssid> <mật khẩu>", "gửi Wi-Fi tới Center đang chọn"),
     ToolCommand("status", "status", "đọc trạng thái kết nối Wi-Fi của Center"),
 )
 
 
-class S31Panel(ToolPanel):
+class BlePanel(ToolPanel):
     def __init__(self, context: ToolContext) -> None:
         super().__init__()
         self._log = context.log
-        self._values = context.settings.tool_values.setdefault("s31", {})
+        self._values = context.settings.tool_values.setdefault("ble", {})
         self._devices: list[BleDevice] = []
         self._worker: CallWorker | None = None
 
@@ -31,7 +31,7 @@ class S31Panel(ToolPanel):
         device_layout = QVBoxLayout(device_card)
         device_layout.setContentsMargins(20, 14, 20, 16)
         device_layout.setSpacing(8)
-        device_caption = QLabel("Center ESP32-S31 (BLE)")
+        device_caption = QLabel("Center ESP32-S3-AUDIO-Board (BLE)")
         device_caption.setObjectName("caption")
         self._device_combo = QComboBox()
         self._device_combo.setMinimumWidth(120)
@@ -84,22 +84,22 @@ class S31Panel(ToolPanel):
             self._start_scan()
         elif name == "wifi":
             if len(arguments) < 1:
-                raise ValueError("Thiếu tên Wi-Fi. Dùng: s31 wifi <ssid> <mật khẩu>")
+                raise ValueError("Thiếu tên Wi-Fi. Dùng: ble wifi <ssid> <mật khẩu>")
             self._ssid_edit.setText(arguments[0])
             self._password_edit.setText(" ".join(arguments[1:]))
             self._send_wifi()
         elif name == "status":
             self._read_status()
         else:
-            raise ValueError(f"Tool s31 không có lệnh '{name}'. Gõ s31 help để xem danh sách.")
+            raise ValueError(f"Tool ble không có lệnh '{name}'. Gõ ble help để xem danh sách.")
 
     # --- one code path for buttons and typed commands ---
 
     def _start_scan(self) -> None:
         if not self._begin_job("Đang quét BLE (khoảng 6 giây)..."):
             return
-        from features import scan_s31_devices
-        self._launch(CallWorker(scan_s31_devices), self._on_scan_done)
+        from features import scan_center_devices
+        self._launch(CallWorker(scan_center_devices), self._on_scan_done)
 
     def _send_wifi(self) -> None:
         address = self._selected_address()
@@ -118,13 +118,13 @@ class S31Panel(ToolPanel):
             return
         if not self._begin_job("Đang đọc trạng thái..."):
             return
-        from features import read_s31_status
-        self._launch(CallWorker(read_s31_status, address), self._on_status_done)
+        from features import read_center_status
+        self._launch(CallWorker(read_center_status, address), self._on_status_done)
 
     def _selected_address(self) -> str | None:
         index = self._device_combo.currentIndex()
         if index < 0 or index >= len(self._devices):
-            raise ValueError("Chưa chọn Center. Gõ s31 scan trước.")
+            raise ValueError("Chưa chọn Center. Gõ ble scan trước.")
         return self._devices[index].address
 
     def _begin_job(self, message: str) -> bool:

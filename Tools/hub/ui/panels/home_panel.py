@@ -1,4 +1,4 @@
-"""Tool 'home': smart-home simulator (3D house) whose hub is the ESP32-S31, reached over Wi-Fi (or UART)."""
+"""Tool 'home': smart-home simulator (3D house) whose hub is the ESP32-S3-AUDIO-Board, reached over Wi-Fi (or UART)."""
 from __future__ import annotations
 
 from PySide6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QScrollArea, QSpinBox, QVBoxLayout, QWidget
@@ -11,7 +11,7 @@ from ui.worker import FakeNodeWorker
 
 HOME_COMMANDS = (
     ToolCommand("ports", "ports", "liệt kê cổng COM và địa chỉ IP của PC"),
-    ToolCommand("start", "start [wifi|<cổng COM>]", "chạy Node giả (mặc định Wi-Fi, S31 nối vào PC)"),
+    ToolCommand("start", "start [wifi|<cổng COM>]", "chạy Node giả (mặc định Wi-Fi, Center nối vào PC)"),
     ToolCommand("stop", "stop", "dừng Node giả"),
     ToolCommand("cmd", "cmd <lệnh>", "chạy lệnh thử, ví dụ: cmd LIGHT BEDROOM ON"),
     ToolCommand("state", "state", "in trạng thái ngôi nhà"),
@@ -19,7 +19,7 @@ HOME_COMMANDS = (
 
 UART_BAUD = 115200
 DEFAULT_NODE_ID = 2
-WIFI_MODE = "Wi-Fi (S31 nối vào PC)"
+WIFI_MODE = "Wi-Fi (Center nối vào PC)"
 UART_MODE = "UART (USB-C to UART)"
 SIDEBAR_WIDTH = 270
 
@@ -84,7 +84,7 @@ class HomePanel(ToolPanel):
         layout = QVBoxLayout(card)
         layout.setContentsMargins(20, 14, 20, 16)
         layout.setSpacing(8)
-        caption = QLabel("Nối với Center S31 (Node ID02)")
+        caption = QLabel("Nối với Center (Node ID02)")
         caption.setObjectName("caption")
         self._mode_combo = QComboBox()
         self._mode_combo.setMinimumWidth(120)
@@ -196,8 +196,8 @@ class HomePanel(ToolPanel):
         self._port_combo.addItems(self._ports)
         addresses = list_local_addresses()
         self._address_label.setText(
-            ("PC có IP: " + ", ".join(addresses) + ". S31 tự tìm PC qua UDP, hoặc nối thẳng tới IP:cổng này.")
-            if self._mode_combo.currentText() == WIFI_MODE else "Chọn cổng COM của board S31."
+            ("PC có IP: " + ", ".join(addresses) + ". Center tự tìm PC qua UDP, hoặc nối thẳng tới IP:cổng này.")
+            if self._mode_combo.currentText() == WIFI_MODE else "Chọn cổng COM của board Center."
         )
 
     def _select_port(self, port_name: str) -> None:
@@ -218,7 +218,7 @@ class HomePanel(ToolPanel):
         else:
             entry = self._port_combo.currentText()
             if not entry:
-                raise ValueError("Chưa có cổng COM. Cắm board S31 rồi bấm Làm mới.")
+                raise ValueError("Chưa có cổng COM. Cắm board Center rồi bấm Làm mới.")
             port_name = entry.split(" - ")[0]
             link_name = f"{port_name} @ {UART_BAUD}"
             open_link = lambda: open_serial_link(port_name, UART_BAUD)  # noqa: E731
@@ -229,7 +229,7 @@ class HomePanel(ToolPanel):
         worker.finished.connect(lambda: self._set_running(False))
         self._worker = worker
         self._set_running(True)
-        self._house_view.bridge.update_link_text(f"Đang chờ S31 ({link_name})")
+        self._house_view.bridge.update_link_text(f"Đang chờ Center ({link_name})")
         worker.start()
 
     def _stop_node(self) -> None:
@@ -248,7 +248,7 @@ class HomePanel(ToolPanel):
 
     def _on_node_event(self, text: str) -> None:
         self._log.info(text)
-        if text.startswith(("S31 đã", "Center đã", "Mất kết nối", "Node giả đã dừng")):
+        if text.startswith(("Center đã", "Mất kết nối", "Node giả đã dừng")):
             self._house_view.bridge.update_link_text(text)
 
     def _on_node_failed(self, text: str) -> None:

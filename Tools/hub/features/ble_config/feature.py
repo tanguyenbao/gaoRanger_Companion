@@ -1,4 +1,4 @@
-"""Configure the ESP32-S31 Wi-Fi over BLE (custom GATT, see core/ble_protocol.py)."""
+"""Configure the ESP32-S3-AUDIO-Board Wi-Fi over BLE (custom GATT, see core/ble_protocol.py)."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -10,7 +10,7 @@ SCAN_SECONDS = 6.0
 CONNECT_WAIT_SECONDS = 25.0
 
 
-def scan_s31_devices() -> list[BleDevice]:
+def scan_center_devices() -> list[BleDevice]:
     return scan_devices(SCAN_SECONDS)
 
 
@@ -20,5 +20,5 @@ def send_wifi_credentials(address: str, ssid: str, password: str, on_status: Cal
     return write_wifi_and_connect(address, ssid, password, CONNECT_WAIT_SECONDS, on_status)
 
 
-def read_s31_status(address: str) -> str:
+def read_center_status(address: str) -> str:
     return read_status(address)

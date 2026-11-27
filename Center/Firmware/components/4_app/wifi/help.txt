@@ -2,4 +2,4 @@ wifi - Wi-Fi station
   wifi status                       idle | connecting | connected <ip> | failed <reason>
   wifi connect <ssid> [password]    connect and save the network (the password is stored in NVS as plain text for now)
   wifi forget                       disconnect and delete the saved network
-The same network can be set from the PC hub tool `s31` over BLE.
+The same network can be set from the PC hub tool `ble` over BLE.

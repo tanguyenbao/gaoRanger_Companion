@@ -73,7 +73,7 @@ static bool enter_ble_mode(void)
     }
     mode = CONNECTIVITY_MODE_BLE;
     ble_mode_started_ms = now_ms();
-    ESP_LOGW(TAG, "BLE ON: Wi-Fi and wake word are off. Send the Wi-Fi from the PC tool `s31`%s",
+    ESP_LOGW(TAG, "BLE ON: Wi-Fi and wake word are off. Send the Wi-Fi from the PC tool `ble`%s",
              wifi_service_has_saved_network() ? " (or hold BOOT to go back to the saved network)" : "");
     feedback_service_play(FEEDBACK_BLE_ON);
     return true;

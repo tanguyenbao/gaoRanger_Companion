@@ -1,4 +1,4 @@
-"""Smart-home simulator: a fake Node on the S31's serial port, plus a local test-command box."""
+"""Smart-home simulator: a fake Node on the Center's serial port, plus a local test-command box."""
 from __future__ import annotations
 
 import queue

@@ -11,7 +11,7 @@
  * ...0005 STATUS (read: "idle" | "connecting" | "connected <ip>" | "failed <reason>").
  * The password travels unencrypted until BLE pairing/encryption is decided (issue ISS-002). */
 
-#define BLE_PROVISIONING_DEVICE_NAME "GaoRanger-S31"
+#define BLE_PROVISIONING_DEVICE_NAME "GaoRanger-Center"
 
 typedef void (*ble_provisioning_credentials_callback_t)(void);
 

@@ -1,4 +1,4 @@
-"""TCP server for the S31 (one client at a time) plus the UDP discovery answer. Same interface as SerialLink."""
+"""TCP server for the Center (one client at a time) plus the UDP discovery answer. Same interface as SerialLink."""
 from __future__ import annotations
 
 import socket
@@ -9,7 +9,7 @@ from core.wifi_link_protocol import DISCOVERY_PORT, DISCOVERY_QUERY, discovery_r
 
 
 def local_addresses() -> list[str]:
-    """IPv4 addresses of this PC (what the S31 can reach on the same Wi-Fi/LAN)."""
+    """IPv4 addresses of this PC (what the Center can reach on the same Wi-Fi/LAN)."""
     try:
         return [address for address in socket.gethostbyname_ex(socket.gethostname())[2] if not address.startswith("127.")]
     except OSError:
@@ -43,7 +43,7 @@ class TcpServerLink:
                 return b""
             client.settimeout(0.1)
             self._client = client
-            self._pending_event = f"S31 đã kết nối từ {address[0]}"
+            self._pending_event = f"Center đã kết nối từ {address[0]}"
             return b""
         try:
             data = self._client.recv(256)
@@ -52,7 +52,7 @@ class TcpServerLink:
         except OSError:
             data = b""
         if not data:
-            self._drop_client("S31 đã ngắt kết nối")
+            self._drop_client("Center đã ngắt kết nối")
         return data
 
     def write(self, data: bytes) -> None:

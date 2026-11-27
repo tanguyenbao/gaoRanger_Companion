@@ -1,6 +1,6 @@
-HOME - nhà thông minh 3D mô phỏng, tổng đài là ESP32-S31
+HOME - nhà thông minh 3D mô phỏng, tổng đài là ESP32-S3-AUDIO-Board
 Một Node giả đứng sau ngôi nhà 3D (đèn ba phòng, quạt, cửa, rèm, nhiệt độ, mỗi phòng một bảng trạng thái). Kéo chuột để xoay, cuộn để thu phóng.
-Nối với S31 qua Wi-Fi (mặc định): PC mở server TCP (cổng 47600); S31 tự tìm PC bằng gói UDP broadcast cổng 47601 ("GAORANGER?" -> "GAORANGER tcp=<cổng>") rồi nối vào, nói chuyện bằng frame hex của dự án. Chế độ UART (USB-C to UART) vẫn còn để dự phòng.
+Nối với Center qua Wi-Fi (mặc định): PC mở server TCP (cổng 47600); Center tự tìm PC bằng gói UDP broadcast cổng 47601 ("GAORANGER?" -> "GAORANGER tcp=<cổng>") rồi nối vào, nói chuyện bằng frame hex của dự án. Chế độ UART (USB-C to UART) vẫn còn để dự phòng.
 Center đọc help của Node giả rồi điều khiển. Ô "Lệnh thử" chạy lệnh ngay trên nhà, không cần board.
 Lệnh: home ports | home start [wifi|<cổng COM>] | home stop | home cmd <lệnh> | home state
 Ví dụ lệnh thử: LIGHT BEDROOM ON, FAN LIVING ON, DOOR UNLOCK, CURTAIN OPEN, TEMP

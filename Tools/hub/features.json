@@ -35,7 +35,7 @@
     },
     {
       "keyword": "ble_config",
-      "title": "Cấu hình S31 qua BLE",
+      "title": "Cấu hình Center qua BLE",
       "arguments": [
         "address",
         "ssid",

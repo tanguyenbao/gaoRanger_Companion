@@ -9,7 +9,7 @@ from ui.panels.base import ToolCommand, ToolContext, ToolPanel
 from ui.panels.gemini_panel import GEMINI_COMMANDS, GeminiPanel
 from ui.panels.home_panel import HOME_COMMANDS, HomePanel
 from ui.panels.robot_panel import ROBOT_COMMANDS, RobotPanel
-from ui.panels.s31_panel import S31_COMMANDS, S31Panel
+from ui.panels.ble_panel import BLE_COMMANDS, BlePanel
 
 APP_ROOT = Path(__file__).resolve().parents[1]          # Tools/hub
 PROJECT_ROOT = APP_ROOT.parents[1]                      # folder that holds Tools/ (terminal working directory)
@@ -26,11 +26,11 @@ class ToolEntry:
 
 TOOLS: list[ToolEntry] = [
     ToolEntry(
-        tool_id="s31",
-        title="Cấu hình S31 (BLE)",
-        create_panel=S31Panel,
+        tool_id="ble",
+        title="Cấu hình Center (BLE)",
+        create_panel=BlePanel,
         help_files=(APP_ROOT / "features" / "ble_config" / "help.txt",),
-        commands=S31_COMMANDS,
+        commands=BLE_COMMANDS,
     ),
     ToolEntry(
         tool_id="gemini",

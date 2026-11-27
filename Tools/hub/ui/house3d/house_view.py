@@ -20,7 +20,7 @@ class HouseBridge(QObject):
         self._door_locked = True
         self._curtain_open = False
         self._temperature_text = "--.- °C"
-        self._link_text = "Chưa nối với S31"
+        self._link_text = "Chưa nối với Center"
 
     def update_state(self, snapshot: dict) -> None:
         self._lights = dict(snapshot["lights"])

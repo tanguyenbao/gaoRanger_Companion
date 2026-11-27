@@ -1,9 +1,9 @@
-"""How the ESP32-S31 finds and joins the simulated home over Wi-Fi (DRAFT, not yet in architecture.md).
+"""How the ESP32-S3-AUDIO-Board finds and joins the simulated home over Wi-Fi (DRAFT, not yet in architecture.md).
 
-The PC runs a TCP server; the S31 is the client and sends the same hex frames as on UART.
-To find the PC without typing an IP, the S31 broadcasts a UDP datagram and the PC answers with the TCP port:
-    S31 -> broadcast :DISCOVERY_PORT   b"GAORANGER?"
-    PC  -> S31 (unicast)               b"GAORANGER tcp=<port>"
+The PC runs a TCP server; the Center is the client and sends the same hex frames as on UART.
+To find the PC without typing an IP, the Center broadcasts a UDP datagram and the PC answers with the TCP port:
+    Center -> broadcast :DISCOVERY_PORT   b"GAORANGER?"
+    PC  -> Center (unicast)               b"GAORANGER tcp=<port>"
 """
 from __future__ import annotations
 

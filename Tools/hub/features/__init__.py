@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from features.app_restart.feature import start_new_instance
 from features.app_settings.feature import load_settings, save_settings
-from features.ble_config.feature import read_s31_status, scan_s31_devices, send_wifi_credentials
+from features.ble_config.feature import read_center_status, scan_center_devices, send_wifi_credentials
 from features.gemini_config.feature import (
     clear_api_key,
     fetch_live_models,
@@ -54,11 +54,11 @@ __all__ = [
     "open_serial_link",
     "open_wifi_link",
     "read_help_text",
-    "read_s31_status",
+    "read_center_status",
     "run_fake_node",
     "run_shell_command",
     "save_settings",
-    "scan_s31_devices",
+    "scan_center_devices",
     "send_wifi_credentials",
     "start_new_instance",
 ]

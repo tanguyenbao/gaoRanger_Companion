@@ -1,4 +1,4 @@
-"""Tool 'robot': a simulated Node (ID02) that is a 6R robot arm. The S31 Center drives it exactly like the smart home:
+"""Tool 'robot': a simulated Node (ID02) that is a 6R robot arm. The Center drives it exactly like the smart home:
 it reads the robot's help text (the codebook) and sends text commands, to turn single joints or to play chess / xiangqi.
 """
 from __future__ import annotations
@@ -22,7 +22,7 @@ from ui.worker import FakeNodeWorker
 
 ROBOT_COMMANDS = (
     ToolCommand("ports", "ports", "liệt kê cổng COM và địa chỉ IP của PC"),
-    ToolCommand("start", "start [wifi|<cổng COM>]", "chạy Node robot (mặc định Wi-Fi, S31 nối vào PC)"),
+    ToolCommand("start", "start [wifi|<cổng COM>]", "chạy Node robot (mặc định Wi-Fi, Center nối vào PC)"),
     ToolCommand("stop", "stop", "dừng Node robot"),
     ToolCommand("cmd", "cmd <lệnh>", "chạy lệnh thử, ví dụ: cmd JOINT BASE 45  |  cmd MOVE e2e4"),
     ToolCommand("state", "state", "in trạng thái ván cờ và các khớp"),
@@ -30,7 +30,7 @@ ROBOT_COMMANDS = (
 
 UART_BAUD = 115200
 DEFAULT_NODE_ID = 2
-WIFI_MODE = "Wi-Fi (S31 nối vào PC)"
+WIFI_MODE = "Wi-Fi (Center nối vào PC)"
 UART_MODE = "UART (USB-C to UART)"
 SIDEBAR_WIDTH = 290
 TICK_MS = 33
@@ -139,7 +139,7 @@ class RobotPanel(ToolPanel):
         return header
 
     def _build_link_card(self) -> GlassCard:
-        card, layout = self._card("Nối với Center S31 (Node ID02)")
+        card, layout = self._card("Nối với Center (Node ID02)")
         self._mode_combo = QComboBox()
         self._mode_combo.addItems([WIFI_MODE, UART_MODE])
         self._mode_combo.setCurrentText(str(self._values.get("mode", WIFI_MODE)))
@@ -306,8 +306,8 @@ class RobotPanel(ToolPanel):
         self._port_combo.addItems(self._ports)
         addresses = list_local_addresses()
         self._address_label.setText(
-            ("PC có IP: " + ", ".join(addresses) + ". S31 tự tìm PC qua UDP, hoặc nối thẳng tới IP:cổng này.")
-            if self._mode_combo.currentText() == WIFI_MODE else "Chọn cổng COM của board S31."
+            ("PC có IP: " + ", ".join(addresses) + ". Center tự tìm PC qua UDP, hoặc nối thẳng tới IP:cổng này.")
+            if self._mode_combo.currentText() == WIFI_MODE else "Chọn cổng COM của board Center."
         )
 
     def _select_port(self, port_name: str) -> None:
@@ -328,7 +328,7 @@ class RobotPanel(ToolPanel):
         else:
             entry = self._port_combo.currentText()
             if not entry:
-                raise ValueError("Chưa có cổng COM. Cắm board S31 rồi bấm Làm mới.")
+                raise ValueError("Chưa có cổng COM. Cắm board Center rồi bấm Làm mới.")
             port_name = entry.split(" - ")[0]
             link_name = f"{port_name} @ {UART_BAUD}"
             open_link = lambda: open_serial_link(port_name, UART_BAUD)  # noqa: E731

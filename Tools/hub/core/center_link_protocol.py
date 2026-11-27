@@ -1,4 +1,4 @@
-"""How this PC talks to the ESP32-S31 Center over Wi-Fi for configuration (DRAFT, matches config_link_service.h).
+"""How this PC talks to the Center over Wi-Fi for configuration (DRAFT, matches config_link_service.h).
 
   UDP broadcast to DISCOVERY_PORT: b"GAORANGER-CENTER?"  ->  the board answers b"GAORANGER-CENTER tcp=<port>"
   TCP to the board: one command per line, e.g. "gemini key <key>". The answer is text lines; the LAST line starts with

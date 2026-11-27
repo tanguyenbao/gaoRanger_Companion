@@ -1,4 +1,4 @@
-"""BLE provisioning contract between this tool and the ESP32-S31 firmware (custom GATT, DRAFT).
+"""BLE provisioning contract between this tool and the ESP32-S3-AUDIO-Board firmware (custom GATT, DRAFT).
 
 Service with four characteristics. Writes are UTF-8 text, the status is UTF-8 text.
   SSID      (write)         Wi-Fi network name
