@@ -20,5 +20,5 @@ def send_wifi_credentials(address: str, ssid: str, password: str, on_status: Cal
     return write_wifi_and_connect(address, ssid, password, CONNECT_WAIT_SECONDS, on_status)
 
 
-def read_center_status(address: str) -> str:
+def read_ble_status(address: str) -> str:
     return read_status(address)

@@ -4,12 +4,13 @@ Add one QThread subclass per kind of long job a tool needs (see the skill's refe
 """
 from __future__ import annotations
 
+import queue
 from pathlib import Path
 
 from PySide6.QtCore import QThread, Signal
 
 from core.models import StreamControl
-from features import run_fake_node, run_shell_command
+from features import run_console_session, run_fake_node, run_shell_command
 
 
 class ShellWorker(QThread):
@@ -50,6 +51,28 @@ class CallWorker(QThread):
             self.call_result.emit(self._function(*self._arguments))
         except Exception as error:
             self.call_failed.emit(str(error) or type(error).__name__)
+
+
+class ConsoleWorker(QThread):
+    """Keeps the board's USB console open: sends the lines given to send(), reports every line the board prints."""
+
+    line_received = Signal(str)
+    session_failed = Signal(str)
+
+    def __init__(self, port_name: str) -> None:
+        super().__init__()
+        self._port_name = port_name
+        self._outgoing: queue.Queue[str] = queue.Queue()
+        self.control = StreamControl()
+
+    def send(self, text: str) -> None:
+        self._outgoing.put(text)
+
+    def run(self) -> None:
+        try:
+            run_console_session(self._port_name, self._outgoing, self.line_received.emit, self.control)
+        except Exception as error:
+            self.session_failed.emit(f"không mở được {self._port_name}: {error}")
 
 
 class FakeNodeWorker(QThread):

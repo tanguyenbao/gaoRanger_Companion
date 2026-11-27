@@ -1,0 +1,12 @@
+CONSOLE - gửi lệnh tới board và đọc kết quả, qua cáp USB-C hoặc qua Wi-Fi
+Hai đường, chọn ở ô "Đường gửi lệnh":
+- USB (cáp USB-C, USB Serial/JTAG): cắm cáp, chọn cổng COM, bấm Mở cổng. Gửi được MỌI lệnh console của board (audio, wake, gemini, selftest, wifi, ble, node...)
+  và thấy cả log hệ thống. Mở cổng không làm board reset (DTR/RTS tắt). Một cổng chỉ một chương trình dùng được: đóng idf.py monitor / terminal khác
+  trước khi mở ở đây, và đóng ở đây trước khi flash. Sau khi flash số COM có thể đổi: bấm Làm mới.
+- Wi-Fi (mạng LAN): bấm Tìm board (UDP broadcast) hoặc gõ IP của board. Không cần cáp, board chỉ cần đã vào Wi-Fi và PC cùng mạng.
+  Board qua Wi-Fi chỉ hiểu lệnh `gemini ...`, `audio ...` và `wake ...` (xem help `link` của board); lệnh khác trả `error unknown command`.
+  Mỗi lệnh mở một kết nối TCP (cổng 47610), nhận các dòng trả lời đến dòng `ok`/`error` cuối. `audio level 5` mất 5 giây mới trả lời. Không mã hoá: chỉ dùng mạng tin cậy.
+Lệnh gõ ở ô nhật ký: console mode usb|wifi | console ports | console open [COM] | console close | console find | console connect <ip> | console send <lệnh>
+- send gửi đúng dòng bạn gõ, ví dụ: console send audio level 5
+- Các nút nhanh: audio level 5, audio status, wake status, gemini status, selftest (selftest chỉ có ở đường USB).
+- Ô kết quả hiện mọi dòng nhận được. Ở đường USB có thể tích "Ẩn log hệ thống" để chỉ thấy kết quả lệnh.

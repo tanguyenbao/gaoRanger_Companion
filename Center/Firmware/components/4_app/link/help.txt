@@ -1,0 +1,6 @@
+link - the Wi-Fi command link for the PC hub (TCP 47610; the PC finds the board by a UDP broadcast on 47602)
+  One command line per TCP message; the answer is text lines and the LAST line starts with `ok` or `error`.
+  The first word picks the feature: `gemini ...` (see `gemini`), `audio ...` (see `audio`: status, beep, level, volume, gain), `wake status`.
+  Anything else answers `error unknown command`. The other console commands (wifi, ble, node, ID02, selftest) are USB-only.
+  Nothing is encrypted: use it on a trusted LAN only. One client at a time; a client that sends nothing for two minutes is dropped.
+  The hub tool `console` (Wi-Fi mode) and the hub tool `gemini` use this link. `audio level 5` takes 5 s to answer.

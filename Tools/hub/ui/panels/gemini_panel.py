@@ -34,7 +34,7 @@ GEMINI_COMMANDS = (
     ToolCommand("stop", "stop", "kết thúc hội thoại"),
 )
 
-DEFAULT_MIC_STEP = 5      # 30 dB, the firmware default
+DEFAULT_MIC_GAIN_DB = 30   # the firmware default (CONFIG_DEFAULT_MIC_GAIN_DB)
 DEFAULT_VOLUME = 60
 MIC_STEP_COUNT = MIC_GAIN_MAX_DB // MIC_GAIN_STEP_DB
 
@@ -135,7 +135,7 @@ class GeminiPanel(ToolPanel):
         self._mic_slider = QSlider(Qt.Orientation.Horizontal)
         self._mic_slider.setRange(0, MIC_STEP_COUNT)
         self._mic_slider.setPageStep(1)
-        self._mic_slider.setValue(int(self._values.get("mic_step", DEFAULT_MIC_STEP)))
+        self._mic_slider.setValue(int(self._values.get("mic_gain_db", DEFAULT_MIC_GAIN_DB) // MIC_GAIN_STEP_DB))
         self._mic_slider.valueChanged.connect(self._show_mic_value)
         self._show_mic_value(self._mic_slider.value())
         row = QHBoxLayout()
@@ -173,7 +173,7 @@ class GeminiPanel(ToolPanel):
     def collect_settings(self) -> None:
         self._values["host"] = self._host_edit.text().strip()
         self._values["model"] = self._selected_model_name()
-        self._values["mic_step"] = self._mic_slider.value()
+        self._values["mic_gain_db"] = self._mic_slider.value() * MIC_GAIN_STEP_DB
         self._values["volume"] = self._volume_slider.value()
 
     def shutdown(self) -> None:

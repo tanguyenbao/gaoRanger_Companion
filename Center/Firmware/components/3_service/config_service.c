@@ -117,7 +117,7 @@ int config_service_load_mic_gain_db(void)
 
 esp_err_t config_service_save_mic_gain_db(int gain_db)
 {
-    return (gain_db < 0 || gain_db > 42) ? ESP_ERR_INVALID_ARG : save_number(KEY_MIC_GAIN_DB, gain_db);
+    return (gain_db < 0 || gain_db > 36) ? ESP_ERR_INVALID_ARG : save_number(KEY_MIC_GAIN_DB, gain_db);
 }
 
 int config_service_load_volume_percent(void)

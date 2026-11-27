@@ -21,17 +21,14 @@ from ui.widgets import GlassCard, MetalButton
 from ui.worker import FakeNodeWorker
 
 ROBOT_COMMANDS = (
-    ToolCommand("ports", "ports", "liệt kê cổng COM và địa chỉ IP của PC"),
-    ToolCommand("start", "start [wifi|<cổng COM>]", "chạy Node robot (mặc định Wi-Fi, Center nối vào PC)"),
+    ToolCommand("ports", "ports", "hiện địa chỉ IP của PC (Center tự tìm PC qua UDP)"),
+    ToolCommand("start", "start", "chạy Node robot (Center nối vào PC qua Wi-Fi)"),
     ToolCommand("stop", "stop", "dừng Node robot"),
     ToolCommand("cmd", "cmd <lệnh>", "chạy lệnh thử, ví dụ: cmd JOINT BASE 45  |  cmd MOVE e2e4"),
     ToolCommand("state", "state", "in trạng thái ván cờ và các khớp"),
 )
 
-UART_BAUD = 115200
 DEFAULT_NODE_ID = 2
-WIFI_MODE = "Wi-Fi (Center nối vào PC)"
-UART_MODE = "UART (USB-C to UART)"
 SIDEBAR_WIDTH = 290
 TICK_MS = 33
 _MONO_STYLE = f"QLabel {{ font-family: {MONO_FONTS}; font-size: 12px; color: #C9D0DA; }}"
@@ -59,7 +56,6 @@ class RobotPanel(ToolPanel):
         self.controller = ChessArmController(self._poster.post, context.log.info)
         self._node = RobotNode(self.controller, self._poster.post)
         self._worker: FakeNodeWorker | None = None
-        self._ports: list[str] = []
         self._last_texts: tuple = ()
 
         root = QHBoxLayout(self)
@@ -98,7 +94,7 @@ class RobotPanel(ToolPanel):
 
         self.controller.state_listener = self._sync_from_controller
         self._speed_slider.setValue(int(self._values.get("speed", 100)))
-        self._refresh_ports()
+        self._refresh_address()
         self._clock = time.perf_counter()
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._on_tick)
@@ -140,11 +136,6 @@ class RobotPanel(ToolPanel):
 
     def _build_link_card(self) -> GlassCard:
         card, layout = self._card("Nối với Center (Node ID02)")
-        self._mode_combo = QComboBox()
-        self._mode_combo.addItems([WIFI_MODE, UART_MODE])
-        self._mode_combo.setCurrentText(str(self._values.get("mode", WIFI_MODE)))
-        self._mode_combo.currentTextChanged.connect(self._mode_changed)
-        self._port_combo = QComboBox()
         self._tcp_port_spin = QSpinBox()
         self._tcp_port_spin.setRange(1024, 65535)
         from features import default_wifi_port
@@ -153,20 +144,19 @@ class RobotPanel(ToolPanel):
         self._address_label.setObjectName("caption")
         self._address_label.setWordWrap(True)
         self._refresh_button = MetalButton("Làm mới", "black", height=40)
-        self._refresh_button.clicked.connect(self._refresh_ports)
+        self._refresh_button.clicked.connect(self._refresh_address)
         self._start_button = MetalButton("Chạy Node robot", "white", height=44)
         self._start_button.clicked.connect(self._start_node)
         self._stop_button = MetalButton("Dừng", "black", height=40)
         self._stop_button.clicked.connect(self._stop_node)
         self._stop_button.setEnabled(False)
-        for widget in (self._mode_combo, self._tcp_port_spin, self._port_combo, self._address_label,
-                       self._refresh_button, self._start_button, self._stop_button):
+        for widget in (self._tcp_port_spin, self._address_label, self._refresh_button, self._start_button, self._stop_button):
             layout.addWidget(widget)
         note = QLabel("Nhà thông minh và robot dùng chung cổng, chỉ chạy một Node một lúc.")
         note.setObjectName("caption")
         note.setWordWrap(True)
         layout.addWidget(note)
-        self._mode_changed(self._mode_combo.currentText())
+        self._refresh_address()
         return card
 
     def _build_joint_card(self) -> GlassCard:
@@ -245,7 +235,6 @@ class RobotPanel(ToolPanel):
 
     def collect_settings(self) -> None:
         self._values["last_command"] = self._command_edit.text().strip()
-        self._values["mode"] = self._mode_combo.currentText()
         self._values["tcp_port"] = self._tcp_port_spin.value()
         self._values["speed"] = self._speed_slider.value()
         self._values["sidebar_visible"] = self._sidebar.isVisibleTo(self)
@@ -258,16 +247,10 @@ class RobotPanel(ToolPanel):
 
     def run_command(self, name: str, arguments: list[str]) -> None:
         if name == "ports":
-            self._refresh_ports()
+            self._refresh_address()
             from features import list_local_addresses
-            self._log.info("Cổng COM:\n" + ("\n".join(self._ports) or "(không có)"))
             self._log.info("IP của PC: " + (", ".join(list_local_addresses()) or "(không thấy)"))
         elif name == "start":
-            if arguments and arguments[0].lower() == "wifi":
-                self._mode_combo.setCurrentText(WIFI_MODE)
-            elif arguments:
-                self._mode_combo.setCurrentText(UART_MODE)
-                self._select_port(arguments[0])
             self._start_node()
         elif name == "stop":
             self._stop_node()
@@ -293,45 +276,21 @@ class RobotPanel(ToolPanel):
         self._sidebar.setVisible(visible)
         self._sidebar_toggle.setText("Ẩn điều khiển ▸" if visible else "◂ Hiện điều khiển")
 
-    def _mode_changed(self, mode: str) -> None:
-        wifi = mode == WIFI_MODE
-        self._tcp_port_spin.setVisible(wifi)
-        self._port_combo.setVisible(not wifi)
-        self._refresh_ports()
-
-    def _refresh_ports(self) -> None:
-        from features import list_local_addresses, list_serial_ports
-        self._ports = list_serial_ports()
-        self._port_combo.clear()
-        self._port_combo.addItems(self._ports)
+    def _refresh_address(self) -> None:
+        from features import list_local_addresses
         addresses = list_local_addresses()
         self._address_label.setText(
-            ("PC có IP: " + ", ".join(addresses) + ". Center tự tìm PC qua UDP, hoặc nối thẳng tới IP:cổng này.")
-            if self._mode_combo.currentText() == WIFI_MODE else "Chọn cổng COM của board Center."
+            "PC có IP: " + ", ".join(addresses) + ". Center tự tìm PC qua UDP, hoặc nối thẳng tới IP:cổng này."
+            if addresses else "Không thấy địa chỉ IP của PC. Kiểm tra mạng."
         )
-
-    def _select_port(self, port_name: str) -> None:
-        for index, entry in enumerate(self._ports):
-            if entry.split(" - ")[0].upper() == port_name.upper():
-                self._port_combo.setCurrentIndex(index)
-                return
-        raise ValueError(f"Không thấy cổng {port_name}. Gõ robot ports để xem danh sách.")
 
     def _start_node(self) -> None:
         if self._worker is not None and self._worker.isRunning():
             raise ValueError("Node robot đang chạy, gõ robot stop trước.")
-        from features import open_serial_link, open_wifi_link
-        if self._mode_combo.currentText() == WIFI_MODE:
-            tcp_port = self._tcp_port_spin.value()
-            link_name = f"Wi-Fi, TCP cổng {tcp_port}"
-            open_link = lambda: open_wifi_link(tcp_port)  # noqa: E731
-        else:
-            entry = self._port_combo.currentText()
-            if not entry:
-                raise ValueError("Chưa có cổng COM. Cắm board Center rồi bấm Làm mới.")
-            port_name = entry.split(" - ")[0]
-            link_name = f"{port_name} @ {UART_BAUD}"
-            open_link = lambda: open_serial_link(port_name, UART_BAUD)  # noqa: E731
+        from features import open_wifi_link
+        tcp_port = self._tcp_port_spin.value()
+        link_name = f"Wi-Fi, TCP cổng {tcp_port}"
+        open_link = lambda: open_wifi_link(tcp_port)  # noqa: E731
         while not self._node.events.empty():   # reports made before this connection are stale
             self._node.events.get_nowait()
         worker = FakeNodeWorker(open_link, link_name, DEFAULT_NODE_ID, self._node, ROBOT_HELP, self._node.events)
@@ -350,7 +309,6 @@ class RobotPanel(ToolPanel):
         self._start_button.setEnabled(not running)
         self._stop_button.setEnabled(running)
         self._refresh_button.setEnabled(not running)
-        self._mode_combo.setEnabled(not running)
 
     def _run_test_command(self) -> None:
         try:

@@ -5,6 +5,7 @@
 #include "app_console.h"
 #include "app_gemini.h"
 #include "app_heartbeat.h"
+#include "app_link.h"
 #include "app_node.h"
 #include "app_selftest.h"
 #include "app_wake.h"
@@ -49,6 +50,7 @@ void app_main(void)
     report_if_failed("app_audio_register", app_audio_register());
     report_if_failed("app_wake_register", app_wake_register());
     report_if_failed("app_gemini_register", app_gemini_register());
+    report_if_failed("app_link_start", app_link_start());
     report_if_failed("app_selftest_register", app_selftest_register());
     report_if_failed("app_heartbeat_start", app_heartbeat_start());
     report_if_failed("app_console_start", app_console_start());

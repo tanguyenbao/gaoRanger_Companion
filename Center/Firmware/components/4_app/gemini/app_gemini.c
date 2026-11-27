@@ -18,7 +18,7 @@
 #include "wifi_service.h"
 
 #define MIC_GAIN_STEP_DB      3
-#define MIC_GAIN_MAX_DB       42
+#define MIC_GAIN_MAX_DB       36
 #define KEY_MIN_LENGTH        20
 
 static void say(config_link_write_t write, void *context, const char *format, ...) __attribute__((format(printf, 3, 4)));
@@ -122,7 +122,7 @@ static void command_mic(const char *argument, config_link_write_t write, void *c
         say(write, context, "error mic gain is 0..%d dB in steps of %d dB", MIC_GAIN_MAX_DB, MIC_GAIN_STEP_DB);
         return;
     }
-    const int gain_db = ((int)requested / MIC_GAIN_STEP_DB) * MIC_GAIN_STEP_DB;   /* the ES7210 has 3 dB steps and tops out at 37.5 dB (larger values are clamped by the codec driver) */
+    const int gain_db = ((int)requested / MIC_GAIN_STEP_DB) * MIC_GAIN_STEP_DB;   /* the ES7210 has 3 dB steps; 36 is the last whole step below its 37.5 dB maximum */
     if (audio_service_set_mic_gain((float)gain_db) != ESP_OK) {
         say(write, context, "error the codec did not accept the gain (audio not running?)");
         return;
@@ -172,14 +172,14 @@ static void command_help(config_link_write_t write, void *context)
     say(write, context, "gemini status                 key set or missing, model, mic gain, volume, Wi-Fi, session, memory");
     say(write, context, "gemini key <key> | clear       store or delete the Gemini API key (never printed back)");
     say(write, context, "gemini model [<name>]          show or set the Live model (models/<name>)");
-    say(write, context, "gemini mic <0-42>              microphone gain in dB, 3 dB steps (max 37.5), saved");
+    say(write, context, "gemini mic <0-36>              microphone gain in dB, 3 dB steps, saved");
     say(write, context, "gemini volume <0-100>          speaker volume, saved");
     say(write, context, "gemini start | stop            start or end a conversation without the wake word");
     say(write, context, "ok");
 }
 
-/* One entry for the serial console and for the Wi-Fi link: the line is `gemini <verb> [argument]`. */
-static void execute_line(const char *line, config_link_write_t write, void *context)
+/* One entry for the serial console and for the Wi-Fi link (feature `link`): the line is `gemini <verb> [argument]`. */
+void app_gemini_execute_line(const char *line, config_link_write_t write, void *context)
 {
     while (isspace((unsigned char)*line)) {
         line++;
@@ -243,7 +243,7 @@ static int gemini_console_command(int argc, char **argv)
             return 1;
         }
     }
-    execute_line(line, write_to_console, NULL);
+    app_gemini_execute_line(line, write_to_console, NULL);
     return 0;
 }
 
@@ -255,9 +255,5 @@ esp_err_t app_gemini_register(void)
         .hint = NULL,
         .func = gemini_console_command,
     };
-    esp_err_t result = esp_console_cmd_register(&command);
-    if (result != ESP_OK) {
-        return result;
-    }
-    return config_link_service_start(execute_line);
+    return esp_console_cmd_register(&command);
 }

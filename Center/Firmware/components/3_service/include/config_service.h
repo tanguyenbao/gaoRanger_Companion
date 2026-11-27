@@ -36,7 +36,7 @@ esp_err_t config_service_clear_gemini_key(void);
 void config_service_load_gemini_model(char *model);
 esp_err_t config_service_save_gemini_model(const char *model);
 
-/* Microphone gain in dB (0..42, 6 dB steps) and speaker volume in percent (0..100); defaults when nothing is stored. */
+/* Microphone gain in dB (0..36, 3 dB steps: the ES7210 of the ESP32-S3-AUDIO-Board) and speaker volume in percent (0..100); defaults when nothing is stored. */
 int config_service_load_mic_gain_db(void);
 esp_err_t config_service_save_mic_gain_db(int gain_db);
 int config_service_load_volume_percent(void);

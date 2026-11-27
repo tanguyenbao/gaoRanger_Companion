@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from features.app_restart.feature import start_new_instance
 from features.app_settings.feature import load_settings, save_settings
-from features.ble_config.feature import read_center_status, scan_center_devices, send_wifi_credentials
+from features.ble_config.feature import read_ble_status, scan_center_devices, send_wifi_credentials
 from features.gemini_config.feature import (
     clear_api_key,
     fetch_live_models,
@@ -16,12 +16,11 @@ from features.gemini_config.feature import (
     start_test_conversation,
     stop_test_conversation,
 )
+from features.console_send.feature import find_console_boards, list_console_ports, run_console_session, send_wifi_line
 from features.home_sim.feature import (
     apply_text_command,
     default_wifi_port,
     list_local_addresses,
-    list_serial_ports,
-    open_serial_link,
     open_wifi_link,
     run_fake_node,
 )
@@ -48,17 +47,19 @@ __all__ = [
     "stop_test_conversation",
     "apply_text_command",
     "default_wifi_port",
+    "find_console_boards",
+    "list_console_ports",
     "list_local_addresses",
-    "list_serial_ports",
     "load_settings",
-    "open_serial_link",
     "open_wifi_link",
     "read_help_text",
-    "read_center_status",
+    "read_ble_status",
+    "run_console_session",
     "run_fake_node",
     "run_shell_command",
     "save_settings",
     "scan_center_devices",
     "send_wifi_credentials",
+    "send_wifi_line",
     "start_new_instance",
 ]

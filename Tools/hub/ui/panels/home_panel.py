@@ -1,7 +1,7 @@
 """Tool 'home': smart-home simulator (3D house) whose hub is the ESP32-S3-AUDIO-Board, reached over Wi-Fi (or UART)."""
 from __future__ import annotations
 
-from PySide6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QScrollArea, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QScrollArea, QSpinBox, QVBoxLayout, QWidget
 
 from core.home_model import ROOMS, HomeModel
 from ui.house3d.house_view import HouseView
@@ -10,17 +10,14 @@ from ui.widgets import GlassCard, MetalButton
 from ui.worker import FakeNodeWorker
 
 HOME_COMMANDS = (
-    ToolCommand("ports", "ports", "liệt kê cổng COM và địa chỉ IP của PC"),
-    ToolCommand("start", "start [wifi|<cổng COM>]", "chạy Node giả (mặc định Wi-Fi, Center nối vào PC)"),
+    ToolCommand("ports", "ports", "hiện địa chỉ IP của PC (Center tự tìm PC qua UDP)"),
+    ToolCommand("start", "start", "chạy Node giả (Center nối vào PC qua Wi-Fi)"),
     ToolCommand("stop", "stop", "dừng Node giả"),
     ToolCommand("cmd", "cmd <lệnh>", "chạy lệnh thử, ví dụ: cmd LIGHT BEDROOM ON"),
     ToolCommand("state", "state", "in trạng thái ngôi nhà"),
 )
 
-UART_BAUD = 115200
 DEFAULT_NODE_ID = 2
-WIFI_MODE = "Wi-Fi (Center nối vào PC)"
-UART_MODE = "UART (USB-C to UART)"
 SIDEBAR_WIDTH = 270
 
 
@@ -31,7 +28,6 @@ class HomePanel(ToolPanel):
         self._values = context.settings.tool_values.setdefault("home", {})
         self._home = HomeModel()
         self._worker: FakeNodeWorker | None = None
-        self._ports: list[str] = []
 
         # House in the middle, controls in a sidebar on the right that can be hidden.
         root = QHBoxLayout(self)
@@ -74,7 +70,7 @@ class HomePanel(ToolPanel):
         root.addWidget(self._sidebar)
 
         self._set_sidebar_visible(bool(self._values.get("sidebar_visible", True)))
-        self._refresh_ports()
+        self._refresh_address()
         self._show_state(self._home.snapshot())
 
     # --- layout ---
@@ -86,13 +82,6 @@ class HomePanel(ToolPanel):
         layout.setSpacing(8)
         caption = QLabel("Nối với Center (Node ID02)")
         caption.setObjectName("caption")
-        self._mode_combo = QComboBox()
-        self._mode_combo.setMinimumWidth(120)
-        self._mode_combo.addItems([WIFI_MODE, UART_MODE])
-        self._mode_combo.setCurrentText(str(self._values.get("mode", WIFI_MODE)))
-        self._mode_combo.currentTextChanged.connect(self._mode_changed)
-        self._port_combo = QComboBox()
-        self._port_combo.setMinimumWidth(120)
         self._tcp_port_spin = QSpinBox()
         self._tcp_port_spin.setRange(1024, 65535)
         from features import default_wifi_port
@@ -103,7 +92,7 @@ class HomePanel(ToolPanel):
         row = QVBoxLayout()
         row.setSpacing(8)
         self._refresh_button = MetalButton("Làm mới", "black", height=44)
-        self._refresh_button.clicked.connect(self._refresh_ports)
+        self._refresh_button.clicked.connect(self._refresh_address)
         self._start_button = MetalButton("Chạy Node giả", "white", height=44)
         self._start_button.clicked.connect(self._start_node)
         self._stop_button = MetalButton("Dừng", "black", height=44)
@@ -112,12 +101,10 @@ class HomePanel(ToolPanel):
         for button in (self._refresh_button, self._start_button, self._stop_button):
             row.addWidget(button)
         layout.addWidget(caption)
-        layout.addWidget(self._mode_combo)
         layout.addWidget(self._tcp_port_spin)
-        layout.addWidget(self._port_combo)
         layout.addWidget(self._address_label)
         layout.addLayout(row)
-        self._mode_changed(self._mode_combo.currentText())
+        self._refresh_address()
         return card
 
     def _build_test_card(self) -> GlassCard:
@@ -140,7 +127,6 @@ class HomePanel(ToolPanel):
 
     def collect_settings(self) -> None:
         self._values["last_command"] = self._command_edit.text().strip()
-        self._values["mode"] = self._mode_combo.currentText()
         self._values["tcp_port"] = self._tcp_port_spin.value()
         self._values["sidebar_visible"] = self._sidebar.isVisibleTo(self)
 
@@ -151,16 +137,10 @@ class HomePanel(ToolPanel):
 
     def run_command(self, name: str, arguments: list[str]) -> None:
         if name == "ports":
-            self._refresh_ports()
+            self._refresh_address()
             from features import list_local_addresses
-            self._log.info("Cổng COM:\n" + ("\n".join(self._ports) or "(không có)"))
             self._log.info("IP của PC: " + (", ".join(list_local_addresses()) or "(không thấy)"))
         elif name == "start":
-            if arguments and arguments[0].lower() == "wifi":
-                self._mode_combo.setCurrentText(WIFI_MODE)
-            elif arguments:
-                self._mode_combo.setCurrentText(UART_MODE)
-                self._select_port(arguments[0])
             self._start_node()
         elif name == "stop":
             self._stop_node()
@@ -183,45 +163,21 @@ class HomePanel(ToolPanel):
         self._sidebar.setVisible(visible)
         self._sidebar_toggle.setText("Ẩn điều khiển ▸" if visible else "◂ Hiện điều khiển")
 
-    def _mode_changed(self, mode: str) -> None:
-        wifi = mode == WIFI_MODE
-        self._tcp_port_spin.setVisible(wifi)
-        self._port_combo.setVisible(not wifi)
-        self._refresh_ports()
-
-    def _refresh_ports(self) -> None:
-        from features import list_local_addresses, list_serial_ports
-        self._ports = list_serial_ports()
-        self._port_combo.clear()
-        self._port_combo.addItems(self._ports)
+    def _refresh_address(self) -> None:
+        from features import list_local_addresses
         addresses = list_local_addresses()
         self._address_label.setText(
-            ("PC có IP: " + ", ".join(addresses) + ". Center tự tìm PC qua UDP, hoặc nối thẳng tới IP:cổng này.")
-            if self._mode_combo.currentText() == WIFI_MODE else "Chọn cổng COM của board Center."
+            "PC có IP: " + ", ".join(addresses) + ". Center tự tìm PC qua UDP, hoặc nối thẳng tới IP:cổng này."
+            if addresses else "Không thấy địa chỉ IP của PC. Kiểm tra mạng."
         )
-
-    def _select_port(self, port_name: str) -> None:
-        for index, entry in enumerate(self._ports):
-            if entry.split(" - ")[0].upper() == port_name.upper():
-                self._port_combo.setCurrentIndex(index)
-                return
-        raise ValueError(f"Không thấy cổng {port_name}. Gõ home ports để xem danh sách.")
 
     def _start_node(self) -> None:
         if self._worker is not None and self._worker.isRunning():
             raise ValueError("Node giả đang chạy, gõ home stop trước.")
-        from features import open_serial_link, open_wifi_link
-        if self._mode_combo.currentText() == WIFI_MODE:
-            tcp_port = self._tcp_port_spin.value()
-            link_name = f"Wi-Fi, TCP cổng {tcp_port}"
-            open_link = lambda: open_wifi_link(tcp_port)  # noqa: E731
-        else:
-            entry = self._port_combo.currentText()
-            if not entry:
-                raise ValueError("Chưa có cổng COM. Cắm board Center rồi bấm Làm mới.")
-            port_name = entry.split(" - ")[0]
-            link_name = f"{port_name} @ {UART_BAUD}"
-            open_link = lambda: open_serial_link(port_name, UART_BAUD)  # noqa: E731
+        from features import open_wifi_link
+        tcp_port = self._tcp_port_spin.value()
+        link_name = f"Wi-Fi, TCP cổng {tcp_port}"
+        open_link = lambda: open_wifi_link(tcp_port)  # noqa: E731
         worker = FakeNodeWorker(open_link, link_name, DEFAULT_NODE_ID, self._home)
         worker.event_text.connect(self._on_node_event)
         worker.state_changed.connect(self._show_state)
@@ -259,7 +215,6 @@ class HomePanel(ToolPanel):
         self._start_button.setEnabled(not running)
         self._stop_button.setEnabled(running)
         self._refresh_button.setEnabled(not running)
-        self._mode_combo.setEnabled(not running)
 
     def _show_state(self, snapshot: dict) -> None:
         self._house_view.bridge.update_state(snapshot)

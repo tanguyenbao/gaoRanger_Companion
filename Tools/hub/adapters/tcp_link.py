@@ -1,4 +1,4 @@
-"""TCP server for the Center (one client at a time) plus the UDP discovery answer. Same interface as SerialLink."""
+"""TCP server for the Center (one client at a time) plus the UDP discovery answer. Used as the NodeLink of the fake Node."""
 from __future__ import annotations
 
 import socket

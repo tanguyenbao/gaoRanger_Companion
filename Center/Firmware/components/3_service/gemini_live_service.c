@@ -6,7 +6,6 @@
 #include <string.h>
 
 #include "audio_service.h"
-#include "wakeword_service.h"
 #include "cJSON.h"
 #include "config_service.h"
 #include "esp_crt_bundle.h"
@@ -539,22 +538,31 @@ static bool run_tool(const tool_job_t *job)
     return sent;
 }
 
-/* ------------------------------------------------------------------ microphone (cleaned speech from the front-end, detect task) */
+/* ------------------------------------------------------------------ microphone (capture task) */
 
-static void on_capture_chunk(const int16_t *samples, size_t sample_count, void *context)
+/* The capture chunk holds AUDIO_CAPTURE_CHANNELS interleaved samples per frame (mic A, mic B, echo reference); Gemini gets
+ * microphone A as mono. */
+static void on_capture_chunk(const int16_t *frames, size_t frame_count, void *context)
 {
     (void)context;
     if (!mic_enabled || speaker_is_busy()) {
         return;   /* half duplex: the board must not hear its own voice */
     }
-    xStreamBufferSend(mic_stream, samples, sample_count * sizeof(int16_t), 0);
+    static int16_t mono[AUDIO_CAPTURE_FRAMES];
+    if (frame_count > AUDIO_CAPTURE_FRAMES) {
+        frame_count = AUDIO_CAPTURE_FRAMES;
+    }
+    for (size_t index = 0; index < frame_count; index++) {
+        mono[index] = frames[index * AUDIO_CAPTURE_CHANNELS];
+    }
+    xStreamBufferSend(mic_stream, mono, frame_count * sizeof(int16_t), 0);
 }
 
 /* ------------------------------------------------------------------ session life cycle */
 
 static void release_resources(void)
 {
-    wakeword_service_set_audio_consumer(NULL, NULL);
+    audio_service_set_capture_consumer(NULL, NULL);
     mic_enabled = false;
     vTaskDelay(pdMS_TO_TICKS(50));   /* a capture chunk may still be inside on_capture_chunk(): let it finish before the streams go */
     if (client != NULL) {
@@ -668,7 +676,7 @@ static const char *run_session(const char *model, const char *key, bool *is_erro
     state = SESSION_ACTIVE;
     last_activity_ms = now_ms();
     mic_enabled = true;
-    wakeword_service_set_audio_consumer(on_capture_chunk, NULL);
+    audio_service_set_capture_consumer(on_capture_chunk, NULL);
     ESP_LOGI(TAG, "session active, model %s", model);
 
     static uint8_t mic_chunk[MIC_SEND_BYTES];

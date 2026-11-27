@@ -1,4 +1,4 @@
-"""Smart-home simulator: a fake Node on the Center's serial port, plus a local test-command box."""
+"""Smart-home simulator: a fake Node that the Center reaches over Wi-Fi, plus a local test-command box."""
 from __future__ import annotations
 
 import queue
@@ -6,7 +6,6 @@ import time
 from collections.abc import Callable
 from typing import Protocol
 
-from adapters.serial_link import SerialLink, available_ports
 from adapters.tcp_link import TcpServerLink, local_addresses
 from core.codebook import CodebookCommand, decode_payload, encode_text_command, parse_help, split_batch_text, state_word
 from core.frame_codec import (
@@ -34,33 +33,20 @@ EVENT_MAX_BYTES = 200
 PROTOCOL_VERSION = 1
 FIRMWARE_VERSION = 1
 
-
 class NodeLink(Protocol):
     def read_available(self) -> bytes: ...
     def write(self, data: bytes) -> None: ...
     def poll_connection(self) -> str | None: ...
     def close(self) -> None: ...
 
-
-def list_serial_ports() -> list[str]:
-    return available_ports()
-
-
 def list_local_addresses() -> list[str]:
     return local_addresses()
-
 
 def default_wifi_port() -> int:
     return TCP_PORT
 
-
 def open_wifi_link(tcp_port: int) -> NodeLink:
     return TcpServerLink(tcp_port)
-
-
-def open_serial_link(port_name: str, baud_rate: int) -> NodeLink:
-    return SerialLink(port_name, baud_rate)
-
 
 def apply_text_command(home: HomeModel, text: str) -> str:
     """Runs typed commands through the real codebook path (text -> bytes -> decode -> execute).
@@ -77,7 +63,6 @@ def apply_text_command(home: HomeModel, text: str) -> str:
         raise ValueError("Lệnh rỗng")
     return "\n".join(results)
 
-
 def _apply_one_text_command(home: HomeModel, text: str) -> str:
     commands = parse_help(HOME_HELP)
     payload = encode_text_command(commands, text)
@@ -89,7 +74,6 @@ def _apply_one_text_command(home: HomeModel, text: str) -> str:
     elif len(reply) == 1:
         result += f" = {state_word(command.name, reply[0])}"
     return result
-
 
 def run_fake_node(open_link: Callable[[], NodeLink], link_name: str, node_id: int, home,
                   on_event: Callable[[str], None], on_state: Callable[[dict], None], control: StreamControl,
@@ -137,7 +121,6 @@ def run_fake_node(open_link: Callable[[], NodeLink], link_name: str, node_id: in
     finally:
         link.close()
         on_event("Node giả đã dừng")
-
 
 def _handle_frame(frame: Frame, commands: list[CodebookCommand], help_bytes: bytes, home,
                   on_event: Callable[[str], None]) -> Frame | None:

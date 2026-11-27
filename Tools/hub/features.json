@@ -58,6 +58,16 @@
       "help": "features/gemini_config/help.txt"
     },
     {
+      "keyword": "console_send",
+      "title": "Gửi lệnh tới board qua USB",
+      "arguments": [
+        "port_name",
+        "command"
+      ],
+      "module": "features.console_send.feature",
+      "help": "features/console_send/help.txt"
+    },
+    {
       "keyword": "home_sim",
       "title": "Nhà thông minh mô phỏng",
       "arguments": [

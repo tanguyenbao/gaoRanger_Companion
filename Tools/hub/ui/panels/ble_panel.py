@@ -118,8 +118,8 @@ class BlePanel(ToolPanel):
             return
         if not self._begin_job("Đang đọc trạng thái..."):
             return
-        from features import read_center_status
-        self._launch(CallWorker(read_center_status, address), self._on_status_done)
+        from features import read_ble_status
+        self._launch(CallWorker(read_ble_status, address), self._on_status_done)
 
     def _selected_address(self) -> str | None:
         index = self._device_combo.currentIndex()

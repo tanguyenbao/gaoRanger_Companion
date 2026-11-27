@@ -78,11 +78,7 @@ static void start_wake_word_again(void)
             xSemaphoreGive(wake_mutex);
             return;   /* BLE mode started meanwhile: the engine must stay off */
         }
-        /* the engine normally never stopped during the session (start returns OK when it runs): detection is switched back on */
-        esp_err_t result = wakeword_service_start();
-        if (result == ESP_OK) {
-            result = wakeword_service_set_detection_enabled(true);
-        }
+        const esp_err_t result = wakeword_service_start();
         xSemaphoreGive(wake_mutex);
         if (result == ESP_OK) {
             return;
@@ -93,22 +89,18 @@ static void start_wake_word_again(void)
     ESP_LOGE(TAG, "giving up on the wake word; `gemini start` still opens a conversation");
 }
 
-/* Wake word heard (or a manual request): light and sound, then open the session. On this board the voice front-end keeps
- * running during the session (echo cancellation and noise reduction clean the speech sent to Gemini); only its wake-word
- * model is switched off. The 8 MB PSRAM leaves room for it next to the session buffers. */
+/* Wake word heard (or a manual request): light and sound, free the engine's RAM, then open the session. The voice front-end
+ * takes about 59 KB of the board's internal RAM (the 8 MB PSRAM does not help there) and the TLS session needs that room, so
+ * the engine is stopped for the conversation. The microphone is muted while the speaker plays, so the echo canceller is not
+ * needed during the session. */
 static void begin_session(void)
 {
     state = STATE_STARTING;
     feedback_service_play(FEEDBACK_WAKE);
     xSemaphoreTake(wake_mutex, portMAX_DELAY);
-    esp_err_t result = wakeword_service_start();   /* no-op when it runs; starts it for a manual request after a failed restart */
-    if (result == ESP_OK) {
-        result = wakeword_service_set_detection_enabled(false);
-    }
+    wakeword_service_stop();
     xSemaphoreGive(wake_mutex);
-    if (result == ESP_OK) {
-        result = gemini_live_service_start_session();
-    }
+    const esp_err_t result = gemini_live_service_start_session();
     if (result != ESP_OK) {
         ESP_LOGE(TAG, "session did not start: %s", esp_err_to_name(result));
         feedback_service_play(FEEDBACK_ERROR);

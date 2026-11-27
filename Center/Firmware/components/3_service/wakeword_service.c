@@ -39,11 +39,6 @@ static char model_name[48];
 static wakeword_callback_t detection_callback;
 static void *detection_callback_context;
 
-/* Cleaned speech (echo cancelled, 2-microphone enhanced, noise suppressed) goes to this consumer while the engine runs. */
-static wakeword_audio_consumer_t clean_audio_consumer;
-static void *clean_audio_consumer_context;
-static bool detection_enabled = true;
-
 #define AFE_INPUT_FORMAT     (AUDIO_CAPTURE_CHANNELS == 3 ? "MMR" : "MM")   /* M = microphone, R = playback (echo) reference */
 
 /* Diagnostics (why is the wake word less sensitive than before?): one stats line every STATS_INTERVAL_MS with the microphone
@@ -156,11 +151,8 @@ static void detect_task(void *parameter)
                 clean_sum_squares += (uint64_t)((int32_t)result->data[index] * (int32_t)result->data[index]);
             }
             clean_samples += (uint32_t)clean_count;
-            if (clean_audio_consumer != NULL) {
-                clean_audio_consumer(result->data, clean_count, clean_audio_consumer_context);
-            }
         }
-        if (detection_enabled && result->wakeup_state == WAKENET_DETECTED) {
+        if (result->wakeup_state == WAKENET_DETECTED) {
             detection_count++;
             ESP_LOGI(TAG, "wake word detected (#%u) while the mic level was rms %u peak %d so far in this window", (unsigned)detection_count,
                      window_samples > 0 ? (unsigned)sqrt((double)window_sum_squares / (double)window_samples) : 0u, (int)window_peak);
@@ -245,7 +237,6 @@ esp_err_t wakeword_service_start(void)
     }
     feed_fill = 0;
     stop_requested = false;
-    detection_enabled = true;
     if (xTaskCreate(detect_task, "wakeword_detect", DETECT_TASK_STACK, NULL, DETECT_TASK_PRIORITY, NULL) != pdPASS) {
         ESP_LOGE(TAG, "no memory for the detect task stack (%u bytes, internal largest block %u)", (unsigned)DETECT_TASK_STACK,
                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
@@ -293,29 +284,6 @@ void wakeword_service_set_callback(wakeword_callback_t callback, void *context)
 {
     detection_callback_context = context;
     detection_callback = callback;
-}
-
-void wakeword_service_set_audio_consumer(wakeword_audio_consumer_t consumer, void *context)
-{
-    clean_audio_consumer_context = context;
-    clean_audio_consumer = consumer;
-}
-
-esp_err_t wakeword_service_set_detection_enabled(bool enabled)
-{
-    if (!running) {
-        return ESP_ERR_INVALID_STATE;
-    }
-    if (enabled == detection_enabled) {
-        return ESP_OK;
-    }
-    if (enabled) {
-        afe_handle->enable_wakenet(afe_data);
-    } else {
-        afe_handle->disable_wakenet(afe_data);
-    }
-    detection_enabled = enabled;
-    return ESP_OK;
 }
 
 bool wakeword_service_is_running(void)
