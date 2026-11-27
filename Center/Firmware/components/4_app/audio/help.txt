@@ -1,0 +1,8 @@
+audio - speaker and microphones (ES8311 speaker codec, ES7210 microphone ADC)
+  audio status              running or not (2 microphones + echo reference, 16 kHz)
+  audio beep [hz] [ms]      play a tone on the speaker (default 1000 Hz, 400 ms); a person listens
+  audio level [seconds]     measure the microphones (default 2 s): peak and rms of microphone A, and the rms of the four raw ES7210 channels
+                            (to check which channel is which: speak near the board, then run `audio beep` during `audio level` to find the echo reference)
+  audio volume <0-100>      speaker volume
+  audio gain <db>           gain of the two microphones, 0..37.5 dB in 3 dB steps (ES7210); not saved, `gemini mic` saves it
+The wake word and the echo cancellation / noise reduction front-end are the separate `wake` feature.

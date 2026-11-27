@@ -1,0 +1,1 @@
+heartbeat - no command. Logs `wifi=... ble=... link=...` every 10 s so a quiet console still proves the firmware runs.

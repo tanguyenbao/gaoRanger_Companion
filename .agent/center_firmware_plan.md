@@ -1,6 +1,6 @@
 # Center Firmware plan (draft, awaiting user correction)
 
-> 2026-11-13: Center moved to ESP32-S31 Function CoreBoard (meetings/2026-11-13_esp32s31_pivot.md). Everything below is the ESP32-S3 Audio plan (branch `esp32s3-audio`); redo board/ and codec parts for S31 once its docs are given. New step candidates: BLE config service, simulated-home hub logic.
+> 2026-11-13: Center moved to ESP32-S31 Function CoreBoard. 2026-11-27: the whole S31 Center firmware was ported back to this branch (ESP32-S3-AUDIO-Board) with AEC + 2-microphone noise reduction; see history.md. The plan below is the original draft.
 
 Scope: Center/Firmware only (ESP-IDF, Waveshare ESP32-S3-AUDIO-Board). Cross-board design: architecture.md, meetings/. CLI-first: every feature has a console test command + a Tools-hub checklist entry. Never build/flash from the agent.
 

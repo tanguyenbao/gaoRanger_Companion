@@ -1,0 +1,3 @@
+tool_help - the "Đọc help" sidebar page
+
+Joins the help.txt files listed for the selected tool in ui/tool_registry.py, one section per file.

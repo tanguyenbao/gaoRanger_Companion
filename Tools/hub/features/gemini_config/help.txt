@@ -1,0 +1,14 @@
+GEMINI - cấu hình trợ lý giọng nói Gemini Live của Center (ESP32-S31) qua Wi-Fi
+Board phải đã vào Wi-Fi (dùng tool s31 qua BLE nếu chưa) và PC cùng mạng LAN. Tool tìm board bằng UDP broadcast (cổng 47602)
+rồi gửi lệnh qua TCP 47610, các lệnh giống hệt lệnh `gemini ...` gõ trên cổng nối tiếp của board.
+Lệnh: gemini find | gemini connect <ip> | gemini status | gemini key <key> | gemini keyclear | gemini models <key>
+      | gemini model <tên> | gemini mic <0-42> | gemini volume <0-100> | gemini start | gemini stop
+- Làm mới model: hỏi Google (bằng key đang nhập trong ô) danh sách model của key đó và chỉ giữ model hỗ trợ Live API
+  (bidiGenerateContent). Chọn một model rồi bấm Gửi model.
+- Độ lợi mic: ES7210 (2 mic) có các bậc 0, 3, 6 ... 36 dB (tối đa 37,5 dB); áp cho cả hai mic. Âm lượng loa 0..100.
+- Đọc trạng thái còn hiện `stats` của phiên gần nhất: underruns (loa cạn dữ liệu giữa lượt nói = tiếng đứt), starve_max_ms, gap_max_ms,
+  min_buffer_ms, heap/PSRAM còn trống. Trong phiên board tắt tiết kiệm điện Wi-Fi và tạm tắt BLE.
+- Bắt đầu hội thoại thử: như nói "Hey Kira" (LED chớp, có tiếng), nói chuyện, nói tạm biệt để kết thúc.
+- Key chỉ nằm trong ô nhập, không lưu trên PC. Trên board key nằm trong NVS, dạng chữ thường (chưa mã hoá flash) và đi qua LAN
+  không mã hoá: chỉ dùng mạng tin cậy (issue ISS-008). Gõ `gemini key <key>` trong ô lệnh sẽ để key lại trong lịch sử nhật ký, nên
+  dùng ô nhập thay vì gõ lệnh.

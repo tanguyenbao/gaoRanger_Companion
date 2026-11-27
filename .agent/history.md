@@ -24,3 +24,8 @@
 - OTA meeting opened: meetings/2026-11-12_ota.md (agent proposals, waiting for the user).
 - OTA decided: Center two-slot table from day one; Node OTA implemented LAST, after full MVP code; flash map in meetings/2026-11-12_ota.md.
 - Center firmware plan drafted (layers, steps, partition table); awaiting user correction before coding in the next session.
+
+## 2026-11-27 (port of the Center firmware to the ESP32-S3-AUDIO-Board)
+- User: do for the Waveshare ESP32-S3-AUDIO-Board exactly what the S31 branch does; board has 2 microphones, so add echo cancellation (AEC) and 2-microphone noise reduction; console over USB Serial/JTAG; research the board and write it into .doc.
+- Branch `esp32s3-audio` got the whole Center firmware + Tools/hub from `esp32s31-core` (commit 88e3849) and the board layer was redone: `board_s3_audio.h`, `hal_io_expander` (TCA9555, PA enable = EXIO8, port 1 only), `hal_audio_bus` (I2S stereo 32-bit slots), `hal_led` (7 WS2812), `codec_board_audio` (ES7210 TDM in + ES8311 out through esp_codec_dev, own GPIO interface for the amplifier pin), `audio_service` (4 raw channels -> mic A, mic B, reference), `wakeword_service` (AFE "MMR", HIGH_PERF, PSRAM, cleaned output + detection on/off), `assistant_service` (front-end keeps running in a session, wake model off; Gemini takes the cleaned speech), console on USB Serial/JTAG, sdkconfig.defaults for esp32s3.
+- Research: agy job (Gemini 3.8 Flash Medium) + Claude cross-check; notes in .doc/waveshare/esp32-s3-audio-board_notes.md. Not built, not flashed: the user does it (`idf.py set-target esp32s3`, then build/flash).

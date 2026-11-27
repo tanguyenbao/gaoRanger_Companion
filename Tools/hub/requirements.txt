@@ -1,0 +1,5 @@
+PySide6>=6.8
+bleak>=0.22
+pyserial>=3.5
+numpy>=1.26
+chess>=1.10
