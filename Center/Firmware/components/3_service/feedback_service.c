@@ -84,8 +84,23 @@ static const feedback_sequence_t sequences[] = {
     [FEEDBACK_BLE_OFF] = SEQUENCE(ble_off_steps, 0, 0, 0),
 };
 
+/* While the AI speaks the LED blinks bright/dim and steps through these colours, two blinks per colour. */
+static const uint8_t speaking_palette[][3] = {
+    { 255,   0, 140 },    /* pink */
+    { 130,   0, 255 },    /* violet */
+    {   0, 120, 255 },    /* blue */
+    {   0, 255, 200 },    /* cyan */
+};
+#define SPEAKING_PALETTE_COUNT   (sizeof(speaking_palette) / sizeof(speaking_palette[0]))
+#define SPEAKING_STEP_MS         110
+#define SPEAKING_DIM_PERCENT     15
+
 static QueueHandle_t pattern_queue;
 static bool light_ready;
+static volatile bool speaking;
+static bool speaking_animating;           /* the LED shows the speaking animation right now (feedback task only) */
+static unsigned speaking_phase;
+static uint8_t resting_red, resting_green, resting_blue;   /* colour after the last pattern; comes back when the speech stops */
 
 void feedback_service_set_color(uint8_t red, uint8_t green, uint8_t blue)
 {
@@ -109,7 +124,28 @@ static void run_sequence(const feedback_sequence_t *sequence)
             vTaskDelay(pdMS_TO_TICKS(step->duration_ms));
         }
     }
-    feedback_service_set_color(sequence->final_red, sequence->final_green, sequence->final_blue);
+    resting_red = sequence->final_red;
+    resting_green = sequence->final_green;
+    resting_blue = sequence->final_blue;
+    feedback_service_set_color(resting_red, resting_green, resting_blue);
+    speaking_animating = false;   /* the sequence painted over the animation */
+}
+
+/* One animation step while the AI speaks; when the speech has stopped, puts the resting colour back. */
+static void speaking_tick(void)
+{
+    if (speaking) {
+        const uint8_t *colour = speaking_palette[(speaking_phase / 2) % SPEAKING_PALETTE_COUNT];
+        const unsigned percent = (speaking_phase % 2 == 0) ? 100 : SPEAKING_DIM_PERCENT;
+        feedback_service_set_color((uint8_t)(colour[0] * percent / 100), (uint8_t)(colour[1] * percent / 100),
+                                   (uint8_t)(colour[2] * percent / 100));
+        speaking_phase++;
+        speaking_animating = true;
+    } else if (speaking_animating) {
+        speaking_animating = false;
+        speaking_phase = 0;
+        feedback_service_set_color(resting_red, resting_green, resting_blue);
+    }
 }
 
 static void feedback_task(void *parameter)
@@ -117,10 +153,17 @@ static void feedback_task(void *parameter)
     (void)parameter;
     for (;;) {
         feedback_pattern_t pattern;
-        if (xQueueReceive(pattern_queue, &pattern, portMAX_DELAY) == pdTRUE) {
+        if (xQueueReceive(pattern_queue, &pattern, pdMS_TO_TICKS(SPEAKING_STEP_MS)) == pdTRUE) {
             run_sequence(&sequences[pattern]);
+        } else {
+            speaking_tick();   /* nothing queued for one step: advance the speaking animation (or leave it) */
         }
     }
+}
+
+void feedback_service_set_speaking(bool is_speaking)
+{
+    speaking = is_speaking;
 }
 
 esp_err_t feedback_service_start(void)

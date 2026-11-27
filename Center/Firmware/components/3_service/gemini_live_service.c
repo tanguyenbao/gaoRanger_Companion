@@ -14,6 +14,7 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_websocket_client.h"
+#include "feedback_service.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/idf_additions.h"
 #include "freertos/queue.h"
@@ -48,6 +49,7 @@
 #define NOTE_QUEUE_LENGTH         4
 #define NOTE_MAX_CHARS            252
 #define NODE_COMMAND_TIMEOUT_MS   2500
+#define SPEAKING_HOLD_MS          250      /* the LED keeps "speaking" this long after the last audio part */
 #define TOOL_COMMAND_BYTES        512
 #define TOOL_RESULT_BYTES         1024
 
@@ -180,6 +182,7 @@ static void playback_task(void *parameter)
 {
     (void)parameter;
     static int16_t chunk[PLAYBACK_CHUNK_BYTES / sizeof(int16_t)];
+    bool led_speaking = false;
     while (playback_run) {
         const size_t received = xStreamBufferReceive(playback_stream, chunk, sizeof(chunk), pdMS_TO_TICKS(50));
         if (received >= sizeof(int16_t)) {
@@ -188,6 +191,15 @@ static void playback_task(void *parameter)
             last_play_ms = now_ms();
             playback_busy = false;
         }
+        /* the LED shows "the AI is talking" from the first audio until a short pause after the last one */
+        const bool talking = (now_ms() - last_play_ms) < SPEAKING_HOLD_MS && last_play_ms != 0;
+        if (talking != led_speaking) {
+            led_speaking = talking;
+            feedback_service_set_speaking(talking);
+        }
+    }
+    if (led_speaking) {
+        feedback_service_set_speaking(false);
     }
     xSemaphoreGive(playback_task_done);
     vTaskDelete(NULL);

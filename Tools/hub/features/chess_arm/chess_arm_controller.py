@@ -440,7 +440,14 @@ class ChessArmController:
             return f"{report} {self._game_over_text()}"
         if self._in_check():
             report += " It gives check."
-        return report + (" The robot answers next." if self._robot_plays_turn() else " It is the person's turn.")
+        report += (" The robot answers next." if self._robot_plays_turn() else " It is the person's turn.")
+        return report + self.COMMENTARY_NOTE
+
+    # Told to the AI with every report. Overrides any default habit of reading moves aloud (this lives in the Node, not in the Center).
+    COMMENTARY_NOTE = (" Style: you are the commentator of this game, not a player reading a score sheet. Do not recite the move or"
+                       " the notation and never say 'you play X, I play Y'. Give one short spoken comment on what the move means:"
+                       " its idea or threat, a capture, a check, a clever or risky or passive choice, a compliment or a light tease."
+                       " If it is the robot's own move, comment on it in the first person without announcing it, and say nothing about the next answer.")
 
     def chess_arm_tick(self, seconds: float) -> bool:
         """Advance the animation. Returns True when the picture changed."""
