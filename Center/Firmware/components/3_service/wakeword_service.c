@@ -44,6 +44,13 @@ static void *detection_callback_context;
 /* Diagnostics (why is the wake word less sensitive than before?): one stats line every STATS_INTERVAL_MS with the microphone
  * level the engine really receives, how healthy the fetch loop is, and how much memory is left. */
 #define STATS_INTERVAL_MS    10000
+
+/* Echo cancellation only while the speaker plays (and for the room's echo tail after it): idle, it costs CPU and can colour
+ * the speech for nothing. The detect task switches it with the speaker flag of the audio service. */
+#define AEC_TAIL_MS          300
+static bool aec_available;                          /* the engine was created with echo cancellation */
+static bool aec_on;                                 /* detect task only */
+static uint32_t aec_switch_count;
 static uint32_t engine_start_count;                 /* how many times the engine was created since boot */
 static volatile uint64_t window_sum_squares;        /* written by the capture task, read and cleared by the detect task */
 static volatile uint32_t window_samples;
@@ -112,6 +119,27 @@ static void log_stats(uint32_t fetch_count, uint32_t timeout_count, uint32_t lon
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM), (unsigned)engine_start_count, (unsigned)detection_count);
 }
 
+/* Runs in the detect task, between two fetches: echo cancellation on while the speaker plays or has just stopped. */
+static void update_aec(void)
+{
+    if (!aec_available) {
+        return;
+    }
+    const bool wanted = audio_service_playback_idle_ms() < AEC_TAIL_MS;
+    if (wanted == aec_on) {
+        return;
+    }
+    if (wanted) {
+        afe_handle->enable_aec(afe_data);
+    } else {
+        afe_handle->disable_aec(afe_data);
+    }
+    aec_on = wanted;
+    aec_switch_count++;
+    ESP_LOGI(TAG, "echo cancellation %s (speaker %s), switch #%u", wanted ? "on" : "off", wanted ? "playing" : "silent",
+             (unsigned)aec_switch_count);
+}
+
 static void detect_task(void *parameter)
 {
     (void)parameter;
@@ -124,6 +152,7 @@ static void detect_task(void *parameter)
     window_sum_squares = 0;
     window_peak = 0;
     while (!stop_requested) {
+        update_aec();
         afe_fetch_result_t *result = afe_handle->fetch_with_delay(afe_data, pdMS_TO_TICKS(FETCH_WAIT_MS));
         const int64_t now_ms = esp_timer_get_time() / 1000;
         if (now_ms - window_start_ms >= STATS_INTERVAL_MS) {
@@ -198,6 +227,8 @@ esp_err_t wakeword_service_start(void)
         return ESP_FAIL;
     }
     afe_config->memory_alloc_mode = AFE_MEMORY_ALLOC_MORE_PSRAM;
+    aec_available = afe_config->aec_init;   /* the engine starts with it on; the detect task switches it with the speaker */
+    aec_on = aec_available;
     ESP_LOGI(TAG, "front-end input \"%s\": echo cancellation %s, 2-microphone enhancement %s, noise suppression %s, VAD %s", AFE_INPUT_FORMAT,
              afe_config->aec_init ? "on" : "off", afe_config->se_init ? "on" : "off", afe_config->ns_init ? "on" : "off",
              afe_config->vad_init ? "on" : "off");

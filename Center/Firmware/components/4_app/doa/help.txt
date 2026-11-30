@@ -1,0 +1,10 @@
+doa - sound side: the LED ring lights (yellow) the side of the microphone that hears more, while the board waits for the wake word
+  doa status          smoothed level of each microphone, the louder side, LEDs lit, current axis
+  doa on | off        switch the feature (on at boot); off clears the LEDs
+  doa axis <deg>      0..359: the angle on the LED ring (LED n = n * 360 / 7 degrees) where microphone A lies (default 0 = at LED 0)
+  doa threshold <raw> 0..32767: raw sample value (16 bit, as the ADC delivers it, offset included) below which the ring shows nothing (default 50; 0 = the ring always follows the louder microphone)
+How it works: every 16 ms the level (alternating part, smoothed over ~160 ms) of microphone A is compared with microphone B. The louder one is the near side and the LEDs on that half of the ring (within 90 degrees of that microphone) light. Above the threshold even a tiny difference decides (A = 6 against B = 5 is enough); when the largest raw sample of both microphones is under the threshold the LEDs are off. If the microphones have a constant offset bigger than the threshold (`doa status` shows the raw peaks in a quiet room) the ring never goes dark: raise the threshold above that number.
+It is a left/right decision along the microphone axis, not a distance and not an exact angle.
+Calibration (no rebuild): talk or clap right next to one microphone and watch the LEDs. If the lit side is the opposite one use `doa axis 180`; if it is turned by some LEDs use `doa axis <deg>` (51 degrees per LED, e.g. 51 or 309).
+The LEDs only show the pointer while the ring is idle: the wake word, a conversation, BLE mode and the speaking animation use the ring first. The feature is off while the wake-word engine is stopped (conversation, BLE mode).
+Log: `direction: louder on microphone A (rms A .., B ..) -> LED mask 0x..` when the side changes (at most twice a second).

@@ -2,3 +2,6 @@
 __pycache__/
 build/
 Node/Firmware/.metadata/
+Center/Firmware/managed_components/
+Center/Firmware/sdkconfig
+Center/Firmware/sdkconfig.old

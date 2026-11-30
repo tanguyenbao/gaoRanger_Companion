@@ -1,2 +1,2 @@
 console - serial console on the native USB Serial/JTAG port of the USB-C connector (the COM port that appears when the board is plugged in)
-Type `help` for the list of commands. Hold the BOOT button ~1.5 s to switch BLE mode on/off (see `ble`). Commands registered by the features: wifi, ble, node, ID02, audio, wake, gemini, selftest. The Wi-Fi link (feature `link`) accepts gemini, audio and wake lines from the PC hub.
+Type `help` for the list of commands. Hold the BOOT button ~1.5 s to switch BLE mode on/off (see `ble`). Commands registered by the features: wifi, ble, node, ID02, audio, wake, doa, gemini, selftest. The Wi-Fi link (feature `link`) accepts gemini, audio, wake and doa lines from the PC hub.

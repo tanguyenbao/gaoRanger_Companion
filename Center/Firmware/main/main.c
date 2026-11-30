@@ -3,6 +3,7 @@
 #include "app_audio.h"
 #include "app_ble.h"
 #include "app_console.h"
+#include "app_doa.h"
 #include "app_gemini.h"
 #include "app_heartbeat.h"
 #include "app_link.h"
@@ -13,6 +14,7 @@
 #include "audio_service.h"
 #include "config_service.h"
 #include "connectivity_service.h"
+#include "direction_service.h"
 #include "esp_log.h"
 #include "home_link_service.h"
 #include "assistant_service.h"
@@ -40,6 +42,7 @@ void app_main(void)
 
     report_if_failed("audio_service_start", audio_service_start());
     report_if_failed("feedback_service_start", feedback_service_start());
+    report_if_failed("direction_service_start", direction_service_start());
     report_if_failed("assistant_service_start", assistant_service_start());
     /* BLE is off unless needed: this decides (saved Wi-Fi -> network, none -> BLE mode) and starts the BOOT-button watch. */
     report_if_failed("connectivity_service_start", connectivity_service_start());
@@ -49,6 +52,7 @@ void app_main(void)
     report_if_failed("app_node_register", app_node_register());
     report_if_failed("app_audio_register", app_audio_register());
     report_if_failed("app_wake_register", app_wake_register());
+    report_if_failed("app_doa_register", app_doa_register());
     report_if_failed("app_gemini_register", app_gemini_register());
     report_if_failed("app_link_start", app_link_start());
     report_if_failed("app_selftest_register", app_selftest_register());

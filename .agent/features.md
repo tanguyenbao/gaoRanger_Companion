@@ -30,3 +30,4 @@ Status: planned | in-progress | done | blocked. Link issues by id from issue.md.
 | Git branches per board (3) | repo | blocked | - | folder is not a git repo yet |
 | Center: 2-microphone AEC + noise reduction front-end (esp-sr AFE "MMR") | Center | coded, NOT built or tested | - | ISS-S3-001..003 to check on the board |
 | Center: ESP32-S3-AUDIO-Board port (board layer, USB console) | Center | coded, NOT built or tested | - | branch esp32s3-audio |
+| Center: louder-microphone side on the LED ring (`doa`, yellow, no threshold) | Center | coded, NOT built or tested | - | ISS-S3-005: axis is a draft, calibrate with `doa axis` |

@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "app_audio.h"
+#include "app_doa.h"
 #include "app_gemini.h"
 #include "app_wake.h"
 #include "config_link_service.h"
@@ -56,8 +57,10 @@ static void execute_line(const char *line, config_link_write_t write, void *cont
         app_audio_run(count, words, write, context);
     } else if (strcmp(words[0], "wake") == 0) {
         app_wake_run(count, words, write, context);
+    } else if (strcmp(words[0], "doa") == 0) {
+        app_doa_run(count, words, write, context);
     } else {
-        write_error(write, context, "unknown command, the Wi-Fi link knows: gemini ..., audio ..., wake ...");
+        write_error(write, context, "unknown command, the Wi-Fi link knows: gemini ..., audio ..., wake ..., doa ...");
     }
 }
 

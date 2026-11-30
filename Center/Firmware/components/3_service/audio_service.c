@@ -7,6 +7,7 @@
 #include "board_s3_audio.h"
 #include "codec_board_audio.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -27,6 +28,22 @@ static bool running;
 
 static audio_capture_consumer_t capture_consumer;
 static void *capture_consumer_context;
+static audio_capture_consumer_t capture_tap;
+static void *capture_tap_context;
+
+static volatile bool playing;                  /* the speaker is being written right now */
+static volatile int64_t playback_end_ms;       /* when the last playback finished (0 = never) */
+
+static void playback_begin(void)
+{
+    playing = true;
+}
+
+static void playback_end(void)
+{
+    playback_end_ms = esp_timer_get_time() / 1000;
+    playing = false;
+}
 
 static int16_t window_peak;
 static uint64_t window_square_sum;
@@ -88,6 +105,9 @@ static void capture_task(void *parameter)
         if (capture_consumer != NULL) {
             capture_consumer(mapped_frames, AUDIO_CAPTURE_FRAMES, capture_consumer_context);
         }
+        if (capture_tap != NULL) {
+            capture_tap(mapped_frames, AUDIO_CAPTURE_FRAMES, capture_tap_context);
+        }
     }
 }
 
@@ -128,6 +148,12 @@ void audio_service_set_capture_consumer(audio_capture_consumer_t consumer, void 
     capture_consumer = consumer;
 }
 
+void audio_service_set_capture_tap(audio_capture_consumer_t consumer, void *context)
+{
+    capture_tap_context = context;
+    capture_tap = consumer;
+}
+
 audio_level_t audio_service_take_level(void)
 {
     audio_level_t level = {0};
@@ -160,6 +186,7 @@ esp_err_t audio_service_play_tone(uint32_t frequency_hz, uint32_t duration_ms)
     esp_err_t result = ESP_OK;
 
     xSemaphoreTake(playback_mutex, portMAX_DELAY);
+    playback_begin();
     uint32_t written = 0;
     while (written < total_samples && result == ESP_OK) {
         uint32_t in_chunk = total_samples - written;
@@ -180,6 +207,7 @@ esp_err_t audio_service_play_tone(uint32_t frequency_hz, uint32_t duration_ms)
         result = codec_board_audio_write(chunk, in_chunk);
         written += in_chunk;
     }
+    playback_end();
     xSemaphoreGive(playback_mutex);
     return result;
 }
@@ -193,9 +221,23 @@ esp_err_t audio_service_play_pcm(const int16_t *samples, size_t sample_count)
         return ESP_ERR_INVALID_ARG;
     }
     xSemaphoreTake(playback_mutex, portMAX_DELAY);
+    playback_begin();
     const esp_err_t result = codec_board_audio_write(samples, sample_count);
+    playback_end();
     xSemaphoreGive(playback_mutex);
     return result;
+}
+
+uint32_t audio_service_playback_idle_ms(void)
+{
+    if (playing) {
+        return 0;
+    }
+    if (playback_end_ms == 0) {
+        return UINT32_MAX;
+    }
+    const int64_t idle_ms = esp_timer_get_time() / 1000 - playback_end_ms;
+    return idle_ms < 0 ? 0 : (idle_ms > (int64_t)(UINT32_MAX - 1) ? UINT32_MAX - 1 : (uint32_t)idle_ms);
 }
 
 esp_err_t audio_service_set_volume(int percent)

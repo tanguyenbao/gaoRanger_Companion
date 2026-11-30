@@ -33,6 +33,10 @@ esp_err_t audio_service_start(void);
 /* Registers (or clears with NULL) the single consumer of capture chunks. */
 void audio_service_set_capture_consumer(audio_capture_consumer_t consumer, void *context);
 
+/* Registers (or clears with NULL) a second, passive consumer of the same chunks (the sound-direction estimate). It is called
+ * after the main consumer, in the same capture task, and must return quickly. */
+void audio_service_set_capture_tap(audio_capture_consumer_t consumer, void *context);
+
 /* Returns the level measured since the previous call and starts a new measurement window. */
 audio_level_t audio_service_take_level(void);
 
@@ -41,6 +45,10 @@ esp_err_t audio_service_play_tone(uint32_t frequency_hz, uint32_t duration_ms);
 
 /* Plays 16 kHz mono 16 bit samples and returns when they have been written to the codec (the codec's own rate). */
 esp_err_t audio_service_play_pcm(const int16_t *samples, size_t sample_count);
+
+/* Speaker flag: 0 while a tone or PCM is being written to the codec, otherwise the milliseconds since the last playback ended
+ * (UINT32_MAX = nothing was played since boot). The wake-word engine keeps echo cancellation on only while this is small. */
+uint32_t audio_service_playback_idle_ms(void);
 
 esp_err_t audio_service_set_volume(int percent);
 

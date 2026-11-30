@@ -48,14 +48,25 @@ esp_err_t hal_led_init(void)
 
 esp_err_t hal_led_set_rgb(uint8_t red, uint8_t green, uint8_t blue)
 {
+    uint8_t colours[BOARD_RGB_LED_COUNT][3];   /* every LED of the ring gets the same colour */
+    for (int led = 0; led < BOARD_RGB_LED_COUNT; led++) {
+        colours[led][0] = red;
+        colours[led][1] = green;
+        colours[led][2] = blue;
+    }
+    return hal_led_set_pixels((const uint8_t (*)[3])colours);
+}
+
+esp_err_t hal_led_set_pixels(const uint8_t colours[][3])
+{
     if (led_channel == NULL) {
         return ESP_ERR_INVALID_STATE;
     }
-    uint8_t pixels[BOARD_RGB_LED_COUNT * 3];   /* WS2812 expects GRB order; every LED of the ring gets the same colour */
+    uint8_t pixels[BOARD_RGB_LED_COUNT * 3];   /* WS2812 expects GRB order */
     for (int led = 0; led < BOARD_RGB_LED_COUNT; led++) {
-        pixels[led * 3 + 0] = green;
-        pixels[led * 3 + 1] = red;
-        pixels[led * 3 + 2] = blue;
+        pixels[led * 3 + 0] = colours[led][1];
+        pixels[led * 3 + 1] = colours[led][0];
+        pixels[led * 3 + 2] = colours[led][2];
     }
     const rmt_transmit_config_t transmit_config = { .loop_count = 0 };
     esp_err_t result = rmt_transmit(led_channel, led_encoder, pixels, sizeof(pixels), &transmit_config);

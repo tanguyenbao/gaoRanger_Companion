@@ -12,3 +12,7 @@ esp_err_t hal_led_init(void);
 
 /* Sets the colour, each channel 0..255. Returns ESP_ERR_INVALID_STATE before hal_led_init. */
 esp_err_t hal_led_set_rgb(uint8_t red, uint8_t green, uint8_t blue);
+
+/* Sets every LED on its own: colours[led] = {red, green, blue}, BOARD_RGB_LED_COUNT entries, LED 0 first on the data line.
+ * Returns ESP_ERR_INVALID_STATE before hal_led_init. */
+esp_err_t hal_led_set_pixels(const uint8_t colours[][3]);

@@ -4,6 +4,7 @@
 #include <stddef.h>
 
 #include "audio_service.h"
+#include "board_s3_audio.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -95,6 +96,11 @@ static const uint8_t speaking_palette[][3] = {
 #define SPEAKING_STEP_MS         110
 #define SPEAKING_DIM_PERCENT     15
 
+/* Sound-direction pointer: yellow (no pattern uses it), drawn only while nothing else owns the LED. */
+static const uint8_t pointer_colour[3] = { 255, 190, 0 };
+static volatile uint8_t pointer_mask;       /* bit n = LED n lit, set by feedback_service_set_pointer */
+static volatile int painted_mask = -1;      /* what the LED shows from the pointer; -1 = something else painted last */
+
 static QueueHandle_t pattern_queue;
 static bool light_ready;
 static volatile bool speaking;
@@ -107,6 +113,7 @@ void feedback_service_set_color(uint8_t red, uint8_t green, uint8_t blue)
     if (!light_ready) {
         return;
     }
+    painted_mask = -1;   /* the ring no longer shows the pointer */
     hal_led_set_rgb((uint8_t)(red * LED_BRIGHTNESS_PERCENT / 100), (uint8_t)(green * LED_BRIGHTNESS_PERCENT / 100),
                     (uint8_t)(blue * LED_BRIGHTNESS_PERCENT / 100));
 }
@@ -148,6 +155,30 @@ static void speaking_tick(void)
     }
 }
 
+/* Draws the pointer when the LED is free (no steady colour, no speech animation, no pattern running: this runs in the
+ * feedback task between patterns) and only when the wanted LEDs changed. */
+static void pointer_tick(void)
+{
+    const bool led_is_free = resting_red == 0 && resting_green == 0 && resting_blue == 0 && !speaking && !speaking_animating;
+    if (!light_ready || !led_is_free) {
+        return;
+    }
+    const uint8_t wanted = pointer_mask;
+    if (painted_mask == (int)wanted) {
+        return;
+    }
+    uint8_t colours[BOARD_RGB_LED_COUNT][3] = {{0}};
+    for (int led = 0; led < BOARD_RGB_LED_COUNT; led++) {
+        if ((wanted >> led) & 1u) {
+            for (int channel = 0; channel < 3; channel++) {
+                colours[led][channel] = (uint8_t)(pointer_colour[channel] * LED_BRIGHTNESS_PERCENT / 100);
+            }
+        }
+    }
+    hal_led_set_pixels((const uint8_t (*)[3])colours);
+    painted_mask = (int)wanted;
+}
+
 static void feedback_task(void *parameter)
 {
     (void)parameter;
@@ -157,6 +188,7 @@ static void feedback_task(void *parameter)
             run_sequence(&sequences[pattern]);
         } else {
             speaking_tick();   /* nothing queued for one step: advance the speaking animation (or leave it) */
+            pointer_tick();
         }
     }
 }
@@ -164,6 +196,11 @@ static void feedback_task(void *parameter)
 void feedback_service_set_speaking(bool is_speaking)
 {
     speaking = is_speaking;
+}
+
+void feedback_service_set_pointer(uint8_t led_mask)
+{
+    pointer_mask = led_mask;
 }
 
 esp_err_t feedback_service_start(void)

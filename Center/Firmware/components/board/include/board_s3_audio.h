@@ -8,6 +8,16 @@
 #define BOARD_RGB_LED_GPIO         38
 #define BOARD_RGB_LED_COUNT        7
 
+/* Sound side (feature `doa`). [DRAFT: not measured or confirmed; `doa axis` changes it at run time, so the board needs no
+ * rebuild to calibrate.]
+ * - LED ring: LED n sits at n * 360 / BOARD_RGB_LED_COUNT degrees, evenly spread; LED 0 is the 0 degree mark.
+ * - BOARD_MIC_AXIS_ANGLE_DEG: on that same angle scale, the direction in which microphone A lies (from the board centre);
+ *   microphone B is assumed on the opposite side. */
+#define BOARD_MIC_AXIS_ANGLE_DEG       0
+/* Raw-sample threshold: while the largest raw sample (16 bit, as the ADC delivers it, offset included) of both microphones is
+ * under this, the ring shows nothing. */
+#define BOARD_DOA_MIN_RAW              50
+
 /* I2C bus shared by the audio codecs and the TCA9555 IO expander */
 #define BOARD_AUDIO_I2C_PORT       0
 #define BOARD_AUDIO_I2C_SDA_GPIO   11
